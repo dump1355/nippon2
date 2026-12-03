@@ -1,0 +1,331 @@
+﻿/**
+ * IWS 4F 3D 현장맵 공유 저장소 (공유 시트용 Apps Script)
+ * - 지정위치: 맵에서 직접 지정한 차량 위치
+ * - 샌딩룸묶음: 두 칸 묶음 사용 여부
+ * 크롬 확장 프로그램이 이 웹 앱 주소로 읽고 씁니다. KEY가 맞지 않는 요청은 거절합니다.
+ */
+var KEY = '[MASKED]';
+var SHEET_ID = '[MASKED]';
+
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.key !== KEY) return out_({ ok: false, error: 'key' });
+  if (p.action === 'snapshot') return snapGet_();
+  if (p.action === 'view') return view_();
+  if (p.action === 'viewver') return viewVer_();
+  if (p.action === 'waiting') return out_(waiting_());
+  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var act = p.action || 'get';
+  if (act !== 'get') {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      if (act === 'assign') assign_(ss, String(p.plate || ''), String(p.code || ''));
+      else if (act === 'merge') merge_(ss, String(p.pair || ''), p.on === '1');
+      else if (act === 'clean') clean_(ss, String(p.keep || '').split(',').filter(String));
+      else if (act === 'work') work_(p);
+      else if (act === 'sync') sync_(p);
+      else if (act === 'sync2') sync2_(p);
+      else if (act === 'present') present_(p);
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  return out_(state_(ss));
+}
+
+function now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'); }
+function rows_(sh) { var n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, 3).getValues(); }
+
+function state_(ss) {
+  var manual = {}, merged = {};
+  rows_(ss.getSheetByName('지정위치')).forEach(function (r) { if (r[0] && r[1]) manual[String(r[0])] = String(r[1]); });
+  rows_(ss.getSheetByName('샌딩룸묶음')).forEach(function (r) {
+    if (r[1] === true || String(r[1]).toUpperCase() === 'TRUE') merged[String(r[0]).split('·')[0]] = true;
+  });
+  return { ok: true, manual: manual, merged: merged };
+}
+
+function assign_(ss, plate, code) {
+  if (!plate) return;
+  var sh = ss.getSheetByName('지정위치'), rows = rows_(sh);
+  for (var i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]) === plate) sh.deleteRow(i + 2);
+  if (code) sh.appendRow([plate, code, now_()]);
+}
+
+function merge_(ss, pair, on) {
+  var sh = ss.getSheetByName('샌딩룸묶음'), rows = rows_(sh);
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]).split('·')[0] === pair) sh.getRange(i + 2, 2, 1, 2).setValues([[on, now_()]]);
+  }
+}
+
+/* 출고·작업 종료로 IWS 4F 목록에서 빠진 차량의 지정 위치를 지웁니다. */
+function clean_(ss, keep) {
+  if (!keep.length) return;
+  var sh = ss.getSheetByName('지정위치'), rows = rows_(sh), k = {};
+  keep.forEach(function (x) { k[x] = true; });
+  for (var i = rows.length - 1; i >= 0; i--) if (rows[i][0] && !k[String(rows[i][0])]) sh.deleteRow(i + 2);
+}
+
+/* ---- 작업자 반영: 현장맵이 보낸 작업자·단계를 IWS_CarStock 시트에 기록 ---- */
+var CARSTOCK_ID = '[MASKED]';
+var HEAD_ROW = 13;
+var TEAM_BODY = ['이준재','김주성','유종우','한강희','신광섭','김민수','임형진','최진일','임헌규','신수민','김현빈','함형준','오성환','김명환','장유남','강기목','장민재'];
+var TEAM_PAINT = ['강기목','강범서','이인제','송현준','서재동','김성현','김지훈','서대웅','박도연','김태윤'];
+
+function teamOf_(name, kind) {
+  var b = TEAM_BODY.indexOf(name) >= 0, p = TEAM_PAINT.indexOf(name) >= 0;
+  if (b && !p) return 'body';
+  if (p && !b) return 'paint';
+  return kind === 'bay' ? 'body' : 'paint';   /* 양쪽 명단에 있거나 명단에 없으면 구역으로 판단 */
+}
+
+function addNames_(sh, row, col, names) {
+  if (!names.length) return;
+  var cell = sh.getRange(row, col);
+  var cur = String(cell.getValue() || '').split(',').map(function (x) { return x.trim(); }).filter(String);
+  var changed = false;
+  names.forEach(function (n) { if (cur.indexOf(n) < 0) { cur.push(n); changed = true; } });
+  if (changed) cell.setValue(cur.join(', '));
+}
+
+function work_(p) {
+  var plate = String(p.plate || '').replace(/\s+/g, '');
+  if (!plate) return;
+  var props = PropertiesService.getScriptProperties();
+  var key = String(p.kind || '') + '|' + String(p.workers || '');
+  if (props.getProperty('w_' + plate) === key) return;          /* 같은 상태는 다시 쓰지 않음 */
+  var sh = SpreadsheetApp.openById(CARSTOCK_ID).getSheetByName('Car Stock');
+  if (!sh) return;
+  var heads = sh.getRange(HEAD_ROW, 1, 1, sh.getLastColumn()).getValues()[0];
+  function col(n) { var i = heads.indexOf(n); return i < 0 ? 0 : i + 1; }
+  var cPlate = col('차량번호'), cBody = col('판금작업자'), cPaint = col('도장작업자'), cProg = col('작업진행현황'), cDet = col('작업상세진행현황');
+  if (!cPlate || !cBody || !cPaint || !cProg || !cDet) return;
+  var n = sh.getLastRow() - HEAD_ROW;
+  if (n < 1) return;
+  var plates = sh.getRange(HEAD_ROW + 1, cPlate, n, 1).getValues(), row = 0;
+  for (var i = 0; i < n; i++) if (String(plates[i][0]).replace(/\s+/g, '') === plate) { row = HEAD_ROW + 1 + i; break; }
+  if (!row) return;                                              /* 시트에 없는 차량은 건너뜀 */
+  var body = [], paint = [];
+  String(p.workers || '').split(',').filter(String).forEach(function (nm) {
+    (teamOf_(nm, String(p.kind || '')) === 'paint' ? paint : body).push(nm);
+  });
+  addNames_(sh, row, cBody, body);
+  addNames_(sh, row, cPaint, paint);
+  var prog = String(p.prog || ''), det = String(p.detail || '작업 중');
+  if (prog) {
+    var pc = sh.getRange(row, cProg), dc = sh.getRange(row, cDet);
+    if (!(pc.getValue() === prog && dc.getValue() === '완료')) { pc.setValue(prog); dc.setValue(det); }
+  }
+  props.setProperty('w_' + plate, key);
+}
+
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* 작업대기목록: [계양]26년 사고 입고리스트에서 최근 700행 중 입고 + 작업완료 체크 안 된 차량 (읽기 전용) */
+var INTAKE_ID = '[MASKED]';
+function waiting_() {
+  var sh = SpreadsheetApp.openById(INTAKE_ID).getSheetByName('사고 입고리스트');
+  var vals = sh.getRange(4, 1, sh.getLastRow() - 3, 16).getValues();
+  var end = vals.length - 1;
+  while (end >= 0 && !String(vals[end][3]).trim()) end--;
+  var from = Math.max(0, end - 700), date = '', out = [];
+  for (var i = from; i <= end; i++) {
+    var r = vals[i], a = r[0];
+    if (a instanceof Date) date = (a.getMonth() + 1) + '/' + a.getDate();
+    else if (String(a).trim()) date = String(a).trim();
+    var plate = String(r[3]).replace(/\s+/g, '');
+    if (!plate) continue;
+    if (r[14] === true) continue;                              // O열 작업완료 체크된 차량 제외
+    out.push({ plate: plate, ro: String(r[2]), date: date, work: String(r[15]).replace(/\s+/g, ' ').trim() });
+  }
+  return { ok: true, waiting: out };
+}
+
+/* 권한 승인용: 한 번 실행하면 입고리스트 시트 읽기 권한이 승인됩니다 */
+function 권한확인() { var r = waiting_(); Logger.log(r.waiting.length + '대'); }
+
+var PROC_NAMES=['없음','입고대기','견적','부품','판금','사고정비','도장','하도','상도','광택','조립'];
+var DET_NAMES=['없음','탈거','조립','작업 중','대기 중','완료','취소'];
+function sync_(p) {
+  var sh = SpreadsheetApp.openById(CARSTOCK_ID).getSheetByName('Car Stock');
+  if (!sh) return;
+  var heads = sh.getRange(HEAD_ROW, 1, 1, sh.getLastColumn()).getValues()[0];
+  var cPlate = heads.indexOf('차량번호') + 1, cProg = heads.indexOf('작업진행현황') + 1, cDet = heads.indexOf('작업상세진행현황') + 1;
+  var n = sh.getLastRow() - HEAD_ROW;
+  if (!cPlate || !cProg || !cDet || n < 1) return;
+  var plates = sh.getRange(HEAD_ROW + 1, cPlate, n, 1).getValues();
+  var rowOf = {};
+  for (var i = 0; i < n; i++) rowOf[String(plates[i][0]).replace(/\s+/g, '')] = HEAD_ROW + 1 + i;
+  String(p.items || '').split(';').forEach(function (it) {
+    var a = it.split('|'), row = rowOf[a[0]];
+    if (!row) return;
+    var pn = PROC_NAMES[parseInt(a[1], 10)], dn = DET_NAMES[parseInt(a[2], 10)];
+    if (pn) sh.getRange(row, cProg).setValue(pn);
+    if (dn) sh.getRange(row, cDet).setValue(dn);
+  });
+}
+
+var RO_NAMES={'01':'상담시작','02':'상담완료','03':'정비시작','04':'공정마감','05':'가정산완료','06':'인보이스완료','07':'RO취소'};
+var CS_NAMES={'00':'','01':'지점 재고 없음','02':'국내 재고 없음','03':'보증 승인 대기','04':'고객 승인 대기','05':'보험 승인 대기','06':'원인 진단(NVH)','07':'가용 작업자 부재','10':'메카닉 작업 중','11':'AG재고 없음','12':'판금 작업 중','13':'도장 작업 중','14':'고객 출고 대기','15':'Special Case'};
+function hmap_(sh) {
+  var h = sh.getRange(HEAD_ROW, 1, 1, sh.getLastColumn()).getValues()[0], m = {};
+  h.forEach(function (n, i) { if (n !== '' && !m[n]) m[n] = i + 1; });
+  return m;
+}
+function sync2_(p) {
+  var rows; try { rows = JSON.parse(String(p.rows || '[]')); } catch (e) { return; }
+  if (!rows.length) return;
+  var sh = SpreadsheetApp.openById(CARSTOCK_ID).getSheetByName('Car Stock');
+  if (!sh) return;
+  var m = hmap_(sh), W = sh.getLastColumn(), cD = m['RO번호'], cB = m['차량번호'];
+  if (!cD || !cB) return;
+  function findRow(ro) {
+    var n = sh.getLastRow() - HEAD_ROW; if (n < 1) return 0;
+    var v = sh.getRange(HEAD_ROW + 1, cD, n, 1).getValues();
+    for (var i = 0; i < n; i++) if (String(v[i][0]) === ro) return HEAD_ROW + 1 + i;
+    return 0;
+  }
+  function lastData() {
+    var n = sh.getLastRow() - HEAD_ROW; if (n < 1) return 0;
+    var b = sh.getRange(HEAD_ROW + 1, cB, n, 1).getValues(), d = sh.getRange(HEAD_ROW + 1, cD, n, 1).getValues();
+    for (var i = n - 1; i >= 0; i--) if (b[i][0] !== '' || d[i][0] !== '') return HEAD_ROW + 1 + i;
+    return 0;
+  }
+  var TEXTCOLS = { '입고(차량접수)일시': 1, '출고예정일시': 1, '부품주문일': 1, '부품수령일': 1 };
+  rows.forEach(function (r) {
+    var ro = String(r[0]);
+    if (!ro) return;
+    var row = findRow(ro);
+    if (!row) {
+      var L = lastData();
+      if (L < HEAD_ROW + 1) return;
+      sh.insertRowBefore(L);
+      sh.getRange(L + 1, 1, 1, W).copyTo(sh.getRange(L, 1, 1, W));
+      ['선택', '판금작업자', '도장작업자', '작업진행현황', '작업상세진행현황', '공정 마감일', '파트출고여부', '지점 정의 필드값 04', '추가작업/BODY', '차량번호', 'VIN', 'CarStock사유', '체류일수', '입고(차량접수)일시', '출고예정일시', '현재위치', '바디코드', '모델명', '컬러코드', '구매오더번호', '판매문서번호', '부품명', '부품번호', '부품주문일', '부품수령일'].forEach(function (h) {
+        if (m[h]) sh.getRange(L, m[h]).setValue(h === '선택' ? false : '');
+      });
+      SpreadsheetApp.flush();
+      row = L;
+    }
+    var cur = sh.getRange(row, 1, 1, W).getValues()[0];
+    function put(h, val) {
+      var c = m[h]; if (!c) return;
+      val = (val === null || val === undefined) ? '' : val;
+      if (String(cur[c - 1]) === String(val)) return;
+      var rg = sh.getRange(row, c);
+      if (TEXTCOLS[h]) rg.setNumberFormat('@');
+      rg.setValue(val);
+    }
+    var first = String(r[21]) === '1' || String(cur[cB - 1]) !== '';
+    put('RO번호', ro);
+    put('RO상태', RO_NAMES[r[3]] || '');
+    put('담당SA', r[4]);
+    if (r.length > 23) put('IWS작업내용', r[23]);
+    if (first) {
+      put('차량번호', r[1]); put('VIN', r[2]);
+      put('CarStock사유', CS_NAMES[r[5]] || '');
+      put('체류일수', r[6] === '' ? '' : Number(r[6]));
+      put('입고(차량접수)일시', r[7]); put('출고예정일시', r[8]);
+      put('현재위치', r[9]); put('바디코드', r[10]);
+      put('모델명', r[11]); put('컬러코드', r[12]);
+      put('구매오더번호', r[13]); put('판매문서번호', r[14]);
+      put('부품명', r[15]); put('부품번호', r[16]);
+      put('부품주문일', r[17]); put('부품수령일', r[18]);
+    }
+    var done = m['작업완료'] ? cur[m['작업완료'] - 1] === true : false;
+    if (!done) {
+      var pn = PROC_NAMES[parseInt(r[19], 10)], dn = DET_NAMES[parseInt(r[20], 10)];
+      if (pn) put('작업진행현황', pn);
+      if (dn) put('작업상세진행현황', dn);
+    }
+    var mws = mwNames_(r[22]);
+    if (mws.length) {
+      var kind = String(r[19]) === '04' ? 'bay' : 'paint', bodyN = [], paintN = [];
+      mws.forEach(function (nm) { (teamOf_(nm, kind) === 'paint' ? paintN : bodyN).push(nm); });
+      if (m['판금작업자'] && bodyN.length) addNames_(sh, row, m['판금작업자'], bodyN);
+      if (m['도장작업자'] && paintN.length) addNames_(sh, row, m['도장작업자'], paintN);
+    }
+  });
+}
+function present_(p) {
+  var ros = String(p.ros || '').split(',').filter(String);
+  if (ros.length < 10) return;
+  var present = {}; ros.forEach(function (x) { present[x] = 1; });
+  var sh = SpreadsheetApp.openById(CARSTOCK_ID).getSheetByName('Car Stock');
+  if (!sh) return;
+  var m = hmap_(sh), cD = m['RO번호'], n = sh.getLastRow() - HEAD_ROW;
+  if (!cD || n < 1) return;
+  var props = PropertiesService.getScriptProperties();
+  var v = sh.getRange(HEAD_ROW + 1, cD, n, 1).getValues();
+  for (var i = n - 1; i >= 0; i--) {
+    var ro = String(v[i][0]);
+    if (ro.indexOf('RO') !== 0) continue;
+    if (present[ro]) { props.deleteProperty('a_' + ro); continue; }
+    var c = parseInt(props.getProperty('a_' + ro) || '0', 10) + 1;
+    if (c >= 3) { sh.deleteRow(HEAD_ROW + 1 + i); props.deleteProperty('a_' + ro); }
+    else props.setProperty('a_' + ro, String(c));
+  }
+}
+
+/* ===== 아이패드 보기용 스냅샷 ===== */
+function doPost(e) {
+  var body;
+  try { body = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'json' }); }
+  if (!body || body.key !== KEY) return out_({ ok: false, error: 'key' });
+  if (body.action === 'viewhtml') { saveView_(String(body.html || ''), String(body.ver || '')); return out_({ ok: true }); }
+  if (body.action === 'snapshot') {
+    CacheService.getScriptCache().put('snapshot', JSON.stringify({ at: body.at, list: body.list }), 21600);
+    return out_({ ok: true });
+  }
+  return out_({ ok: false });
+}
+
+function snapGet_() {
+  var s = CacheService.getScriptCache().get('snapshot');
+  var o = s ? JSON.parse(s) : { at: null, list: null };
+  return out_({ ok: !!o.list, at: o.at, list: o.list });
+}
+
+function mwNames_(s) {
+  s = String(s || '').replace(/[A-Za-z0-9\s,\/.()\-]/g, '');
+  var all = TEAM_BODY.concat(TEAM_PAINT), out = [], i = 0;
+  while (i < s.length) {
+    var hit = '';
+    for (var L = 4; L >= 2 && !hit; L--) if (all.indexOf(s.substr(i, L)) >= 0) hit = s.substr(i, L);
+    if (hit) { if (out.indexOf(hit) < 0) out.push(hit); i += hit.length; } else i++;
+  }
+  return out;
+}
+
+
+/* 브라우저 보기용 페이지: 현장 PC의 확장 프로그램이 올려 둔 맵 화면(HTML)을 '보기페이지' 시트에 나눠 저장했다가
+   …/exec?key=…&action=view 로 열면 그대로 보여 줍니다. */
+var VIEW_SHEET = '보기페이지';
+function saveView_(html, ver) {
+  if (!html) return;
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var ss = SpreadsheetApp.openById(SHEET_ID), sh = ss.getSheetByName(VIEW_SHEET) || ss.insertSheet(VIEW_SHEET);
+    sh.clearContents();
+    var rows = [['#' + ver]];
+    for (var i = 0; i < html.length; i += 40000) rows.push(['#' + html.substr(i, 40000)]);
+    sh.getRange(1, 1, rows.length, 1).setValues(rows);
+    sh.hideSheet();
+  } finally { lock.releaseLock(); }
+}
+function viewVer_() {
+  var sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(VIEW_SHEET);
+  return out_({ ok: true, ver: sh && sh.getLastRow() > 0 ? String(sh.getRange(1, 1).getValue()).slice(1) : '' });
+}
+function view_() {
+  var sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(VIEW_SHEET);
+  if (!sh || sh.getLastRow() < 2) {
+    return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:24px">아직 준비되지 않았습니다. 현장 PC에서 IWS 현장맵을 한 번 열어 주세요.</p>').setTitle('4층 정비공장 현장맵');
+  }
+  var html = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]).slice(1); }).join('');
+  return HtmlService.createHtmlOutput(html).setTitle('4층 정비공장 현장맵').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}

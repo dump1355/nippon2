@@ -1,0 +1,20 @@
+﻿IWS 4F 3D 현장맵 - 구글시트 공유 연결 방법 (처음 한 번만)
+
+공유 시트: IWS 4F 3D 현장맵 공유
+https://docs.google.com/spreadsheets/d/1iFtqaIKwExCQSZRAKytQ6LTNDXxAktD8CmGUNelx_Yw/edit
+
+1. 위 시트를 dump1355@gmail.com 계정으로 엽니다.
+2. 메뉴 [확장 프로그램] > [Apps Script] 를 누릅니다.
+3. 편집기에 있는 기존 코드를 모두 지우고, 이 폴더의 "AppsScript코드.txt" 내용을 전부 복사해서 붙여 넣은 뒤 저장(Ctrl+S)합니다.
+4. 오른쪽 위 [배포] > [새 배포] 를 누릅니다.
+5. 톱니바퀴(유형 선택)에서 [웹 앱] 을 고릅니다.
+   - 다음 사용자 인증 정보로 실행: 나
+   - 액세스 권한이 있는 사용자: 모든 사용자
+6. [배포] 를 누르고 권한 승인을 진행합니다.
+   ("Google에서 확인하지 않은 앱" 화면이 나오면 [고급] > [(안전하지 않음)으로 이동] > [허용])
+7. 마지막에 나오는 "웹 앱 URL"(https://script.google.com/macros/s/…/exec)을 복사해서 Claude에게 보내 주세요.
+   Claude가 config.js 에 넣어 드립니다. (직접 넣으려면 config.js 의 sheetUrl: '' 따옴표 안에 붙여 넣으면 됩니다.)
+8. chrome://extensions 에서 이 확장의 새로고침(↻)을 누르고 IWS 화면을 새로고침합니다.
+
+다른 PC에서는 이 iws-3d-map 폴더(config.js 포함)를 그대로 복사해서 설치하면 같은 시트를 함께 씁니다.
+웹 앱 주소와 KEY를 아는 사람은 지정 위치를 읽고 바꿀 수 있으니 폴더를 외부에 공유하지 마세요.

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>계양 B/P 작업앱 (초안)</title>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#16202c;--sub:#5d6b7a;--line:#dde3ea;--main:#1c69d4;--ok:#157f4a;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#10151b;--card:#1a222c;--ink:#eef2f6;--sub:#9aa8b6;--line:#2c3744;--main:#5b9bf0;--ok:#46c285;--warn:#f0a94a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+header{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:10px}
+header b{flex:1}
+.me{border:1px solid var(--line);background:none;border-radius:18px;padding:7px 14px}
+.draft{background:#fff3d6;color:#6b4700;font-size:13px;padding:6px 16px}
+main{max-width:720px;margin:0 auto;padding:12px 16px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:9px 14px;min-height:44px}
+.chip.on{background:var(--main);border-color:var(--main);color:#fff}
+.search{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:10px}
+.card{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.plate{font-weight:700;font-size:18px}
+.sub{color:var(--sub);font-size:14px}
+.tag{font-size:13px;font-weight:700;color:var(--main);white-space:nowrap}
+.done{color:var(--ok)}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:14px 4px;min-height:60px;color:var(--sub)}
+nav button.on{color:var(--main);font-weight:700}
+.panel{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:5;padding:0 0 30px}
+.panel h3{font-size:15px;margin:20px 0 8px}
+.big{display:flex;justify-content:space-between;align-items:center;width:100%;border:2px solid var(--main);background:var(--card);border-radius:12px;padding:14px;margin:8px 0;min-height:56px;font-weight:700}
+.big.did{border-color:var(--ok);color:var(--ok)}
+.big small{font-weight:400}
+.zone{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+.slot{border:1px dashed var(--line);background:none;border-radius:10px;padding:8px;min-height:64px;text-align:left;overflow-wrap:anywhere}
+.slot.full{border:1px solid var(--main)}
+#toast{position:fixed;left:16px;right:16px;top:70px;z-index:9;background:#16202c;color:#fff;border-radius:12px;padding:14px;display:none;max-width:560px;margin:0 auto}
+.plain{border:0;background:none;color:var(--main);padding:10px 0;min-height:44px}
+</style>
+</head>
+<body>
+<header><b>계양 B/P 작업앱</b><button class="me" id="me"></button></header>
+<div class="draft">초안입니다. 차량·이름은 모두 가짜이고, 시트·카톡에는 아무것도 보내지 않습니다.</div>
+<main id="main"></main>
+<nav id="nav"></nav>
+<div id="panel" class="panel" hidden></div>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+/* ===== 여기만 고치면 되는 설정 ===== */
+// '옵션' 탭에 지금 있는 값 그대로 (Car Stock의 작업진행현황 / 작업상세진행현황)
+const PROG = ['없음','입고대기','견적','부품','판금','사고정비','도장','하도','상도','광택','조립'];
+const DETAIL = ['없음','탈거','조립','작업 중','대기 중','완료','취소'];
+// 완료 버튼. prog/detail 이 null 이면 그 칸은 그대로 둔다. (작업완료·탈착완료는 확정 전 가정값)
+const DONE = [
+  {id:'work',   name:'작업완료', prog:null,   detail:'완료'},
+  {id:'remove', name:'탈착완료', prog:null,   detail:'탈거'},
+  {id:'paint',  name:'도장완료', prog:'도장', detail:'완료'}   // 지금 03 프로그램과 같은 값
+];
+const WORKERS = {판금:['홍길동','김철수','이영희'], 도장:['박민수','최지훈','정하늘']};
+// 현장맵 구역 (이름은 가짜). 자동값은 현장맵과 같음: 베이=판금, 샌딩룸=하도, 부스=상도
+const range=(p,a,b)=>Array.from({length:b-a+1},(_,i)=>p+String(a+i).padStart(2,'0'));
+// 현장맵과 같은 자리: B01~B51 판금베이, P01~P08 샌딩룸, P09~P11 도장부스
+const ZONES = [
+  {name:'판금베이', prog:'판금', slots:range('B',1,51)},
+  {name:'샌딩룸',   prog:'하도', slots:range('P',1,8)},
+  {name:'도장부스', prog:'상도', slots:range('P',9,11)}
+];
+// 사고 입고리스트와 같은 칸 (값은 가짜). 작업진행현황·상세·위치는 폰 앱이 새로 저장하는 값
+const SAMPLE = [
+  {ro:'RO-0001',plate:'11가1111',date:'11/9', code:'G07 / 416',sa:'담당A',out:'11/30',work:'전범퍼 교환 / 후범퍼 교환 / 스텝커버 보수',prog:'판금',detail:'작업 중',loc:'B01'},
+  {ro:'RO-0002',plate:'22나2222',date:'11/16',code:'G20 / 300',sa:'담당B',out:'11/27',work:'후범퍼 보수, 디퓨져 교환',prog:'상도',detail:'작업 중',loc:'P09'},
+  {ro:'RO-0003',plate:'33다3333',date:'11/20',code:'G70 / A90',sa:'담당A',out:'11/28',work:'본네트 교환, 전휀더(좌) 교환',prog:'하도',detail:'대기 중',loc:'P01'},
+  {ro:'RO-0004',plate:'44라4444',date:'11/23',code:'G45 / C4P',sa:'담당C',out:'12/2', work:'전도어(우) 교환, 사이드미러 교환',prog:'입고대기',detail:'없음',loc:''}
+];
+/* ================================== */
+
+const KEY='bpAppDraft2';
+let S, tab='cars', filter='전체', q='';
+function fresh(){return {me:'',cars:JSON.parse(JSON.stringify(SAMPLE)).map(c=>({...c,done:{},log:[]})),alerts:[]};}
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.cars)) S=fresh();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const $=id=>document.getElementById(id);
+function el(tag,cls,text,onclick){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;if(onclick)e.onclick=onclick;return e;}
+function now(){const d=new Date(),p=n=>String(n).padStart(2,'0');return (d.getMonth()+1)+'/'+d.getDate()+' '+p(d.getHours())+':'+p(d.getMinutes());}
+let tt;function toast(m){$('toast').textContent=m;$('toast').style.display='block';clearTimeout(tt);tt=setTimeout(()=>$('toast').style.display='none',3500);}
+function needMe(){if(S.me)return true;pickMe();return false;}
+function log(c,t){c.log.unshift({t:now(),who:S.me,m:t});}
+
+function setField(c,f,label,v){
+  if(!needMe()||c[f]===v)return;
+  log(c,label+': '+c[f]+' → '+v); c[f]=v; save(); render(); openCar(c);
+}
+function doDone(c,d){
+  if(!needMe())return;
+  if(c.done[d.id]){toast('이미 '+d.name+' 처리된 차량입니다. 알림을 다시 보내지 않습니다.');return;}
+  if(!confirm(c.plate+'\n'+d.name+'로 기록하고 작업자 전체에 알림을 보낼까요?'))return;
+  if(c.done[d.id])return;                                  // 두 번 눌림 방지
+  c.done[d.id]={who:S.me,t:now(),before:{prog:c.prog,detail:c.detail}};
+  if(d.prog)c.prog=d.prog; if(d.detail)c.detail=d.detail;
+  log(c,d.name);
+  S.alerts.unshift({t:now(),m:'['+d.name+'] '+c.plate+' '+c.code+' · '+S.me});
+  save(); render(); openCar(c); toast('🔔 [알림 예시] '+d.name+' '+c.plate+' · '+S.me);
+}
+function undo(c,d){
+  if(!needMe())return;
+  if(!confirm(d.name+' 기록을 취소할까요?\n작업진행현황은 그대로 두고, 이미 나간 알림은 회수되지 않습니다.'))return;
+  delete c.done[d.id]; log(c,d.name+' 취소'); save(); render(); openCar(c);
+}
+function moveTo(c,slot){
+  if(!needMe()||c.loc===slot)return;
+  const zone=ZONES.find(z=>z.slots.includes(slot));
+  log(c,'위치: '+(c.loc||'미지정')+' → '+(slot||'미지정')); c.loc=slot;
+  if(zone&&c.prog!==zone.prog){log(c,'작업진행현황: '+c.prog+' → '+zone.prog+' (구역 자동)');c.prog=zone.prog;c.detail='작업 중';}
+  save(); render(); openCar(c);
+}
+function chips(list,cur,fn){const r=el('div','row');list.forEach(v=>r.append(el('button','chip'+(v===cur?' on':''),v,()=>fn(v))));return r;}
+
+function panel(title,build){
+  const p=$('panel');p.replaceChildren();p.hidden=false;p.scrollTop=0;
+  const h=el('header');h.append(el('b',null,title),el('button','me','닫기',()=>{p.hidden=true;}));
+  const m=el('main');build(m);p.append(h,m);
+}
+function pickMe(){
+  panel('이름을 고르세요',m=>{
+    Object.keys(WORKERS).forEach(k=>{m.append(el('h3',null,k));m.append(chips(WORKERS[k],S.me,v=>{S.me=v;save();$('panel').hidden=true;render();}));});
+  });
+}
+function openCar(c){
+  panel(c.plate,m=>{
+    m.append(el('div','sub',c.code+' · '+c.ro+' · '+c.sa+' · 입고 '+c.date+' · 출고 '+c.out));
+    m.append(el('h3',null,'작업내용 (사고 입고리스트, 보기만)'));
+    const w=el('div','card',c.work);m.append(w);
+    m.append(el('h3',null,'완료 입력 (알림 나감)'));
+    DONE.forEach(d=>{
+      const x=c.done[d.id];
+      const b=el('button','big'+(x?' did':''),null,()=>doDone(c,d));
+      b.append(el('span',null,(x?'✓ ':'')+d.name),el('small',null,x?x.who+' '+x.t:'누르기'));
+      m.append(b);
+      if(x)m.append(el('button','plain',d.name+' 취소',()=>undo(c,d)));
+    });
+    m.append(el('h3',null,'작업진행현황'));m.append(chips(PROG,c.prog,v=>setField(c,'prog','작업진행현황',v)));
+    m.append(el('h3',null,'작업상세진행현황'));m.append(chips(DETAIL,c.detail,v=>setField(c,'detail','작업상세',v)));
+    m.append(el('h3',null,'현장맵 위치'));
+    const used=S.cars.filter(o=>o!==c).map(o=>o.loc);
+    const sel=el('select','search');
+    const opt=(v,l,p)=>{const o=el('option',null,l);o.value=v;o.selected=v===c.loc;p.append(o);};
+    opt('','미지정',sel);
+    ZONES.forEach(z=>{const g=el('optgroup');g.label=z.name;z.slots.filter(s=>!used.includes(s)).forEach(s=>opt(s,s,g));sel.append(g);});
+    sel.onchange=()=>moveTo(c,sel.value); m.append(sel);
+    m.append(el('h3',null,'변경 기록'));
+    if(!c.log.length)m.append(el('div','sub','아직 없음'));
+    c.log.forEach(l=>m.append(el('div','sub',l.t+' '+l.who+' · '+l.m)));
+  });
+}
+function carCard(c){
+  const b=el('button','card',null,()=>openCar(c));
+  const t=el('div','top');t.append(el('span','plate',c.plate),el('span','tag'+(c.detail==='완료'?' done':''),c.prog+' / '+c.detail));
+  b.append(t,el('div','sub',c.code+' · '+c.sa+' · '+(c.loc||'위치 미지정')+' · 출고 '+c.out),el('div',null,c.work));
+  return b;
+}
+function render(){
+  $('me').textContent=S.me||'이름 선택';$('me').onclick=pickMe;
+  const n=$('nav');n.replaceChildren();
+  [['cars','차량'],['map','현장맵'],['alerts','알림 '+(S.alerts.length||'')]].forEach(([k,l])=>n.append(el('button',tab===k?'on':'',l,()=>{tab=k;render();})));
+  const m=$('main');
+  if(tab==='cars'){
+    m.replaceChildren();
+    const s=el('input','search');s.placeholder='차량번호 검색';s.value=q;
+    const list=el('div');
+    const draw=()=>{list.replaceChildren();const r=S.cars.filter(c=>(filter==='전체'||c.prog===filter)&&c.plate.includes(q.trim()));
+      r.forEach(c=>list.append(carCard(c)));if(!r.length)list.append(el('p','sub','해당 차량이 없습니다.'));};
+    s.oninput=()=>{q=s.value;draw();};
+    m.append(s,chips(['전체','입고대기','판금','하도','상도','도장','부품'],filter,v=>{filter=v;render();}),list);draw();
+  }else if(tab==='map'){
+    m.replaceChildren();
+    ZONES.forEach(z=>{
+      const d=el('div','zone');d.append(el('b',null,z.name));const g=el('div','grid');
+      z.slots.forEach(s=>{const c=S.cars.find(x=>x.loc===s);
+        const b=el('button','slot'+(c?' full':''),null,c?()=>openCar(c):()=>toast('빈 자리입니다. 차량을 열어 위치를 고르세요.'));
+        b.append(el('div','sub',s),el('b',null,c?c.plate:'비어 있음'));if(c)b.append(el('div','sub',c.prog+' / '+c.detail));g.append(b);});
+      d.append(g);m.append(d);
+    });
+    m.append(el('b',null,'위치 미지정'));S.cars.filter(c=>!c.loc).forEach(c=>m.append(carCard(c)));
+  }else{
+    m.replaceChildren();
+    m.append(el('p','sub','실제 앱에서는 이 내용이 작업자 전체의 폰으로 갑니다.'));
+    if(!S.alerts.length)m.append(el('p','sub','아직 알림이 없습니다.'));
+    S.alerts.forEach(a=>{const c=el('div','card');c.append(el('div',null,a.m),el('div','sub',a.t));m.append(c);});
+    m.append(el('button','plain','초안 처음 상태로 되돌리기',()=>{if(confirm('연습 내용을 모두 지울까요?')){S=fresh();save();render();}}));
+  }
+}
+render(); if(!S.me)pickMe();
+</script>
+</body>
+</html>

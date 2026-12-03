@@ -1,0 +1,32 @@
+# 비밀값·설정 (PC에만 둠)
+config.json
+config.ps1
+config.js
+sender.ps1
+map_token.txt
+.clasp.json
+.clasprc.json
+
+# 실행 기록·임시 파일
+_logs/
+data/
+*.log
+last_send.txt
+daily_reported.txt
+진단결과*.txt
+시험결과*.txt
+작업자변경/
+
+# 옛 버전 보관본
+_수정전_*/
+원본백업/
+*백업*
+*수정안*
+*.bak*
+
+# 기타
+node_modules/
+__pycache__/
+.claude/
+*.xlsx
+*.zip

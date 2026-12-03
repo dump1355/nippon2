@@ -1,0 +1,21 @@
+한국어로 답해 주세요. 코드는 고치지 말고 읽기만 하세요. 이 폴더(현재 작업 폴더)에 있는 파일만 읽으세요.
+
+[배경]
+구글 시트 두 곳(SA 통합 입고리스트 / 계양B/P 작업현황)에 Apps Script로 '시트 보호'를 붙이려고 합니다. 목적: 10분·5분마다 스크립트가 자동으로 쓰는 칸(연동 칸)은 사람이 못 고치게 잠그고, 사람이 실제로 적는 칸만 열어 두기. 스크립트·웹 앱·시간 트리거·설치형 트리거는 소유자 계정으로 돌아가 보호 칸에도 쓸 수 있어야 하고, 단순 onEdit(SA 탭 → 통합목록 옮기기, Code.js의 onEdit)은 '입력한 사람' 권한으로 돌아갑니다. 카톡 전송 관련 탭(카톡전달·카톡방·설정)은 이번에 건드리지 않기로 했습니다.
+
+[새 파일]
+- 10_SA통합입고리스트\apps_script\보호.js : 공통 엔진 (09_clasp\iws\보호.js 와 바이트 동일)
+- 10_SA통합입고리스트\apps_script\보호설정.js : SA 시트용 계획표 (탭마다 전체 잠금 / 입력 칸만 열기)
+- 09_clasp\iws\보호설정.js : 작업현황 시트용 계획표
+- 10_SA통합입고리스트\tests\protect_test.js : 가짜 SpreadsheetApp 으로 한 시험 (node 로 실행, 지금 16개 통과)
+- 참고(변경 없음): apps_script\Code.js (COLS·SA_KEEP·onEdit·writeList_·refresh), 턴오버.js(타겟 칸), 09_clasp\iws\부서탭.js (DEPT.TABS 입력 칸·deptOnEdit·csWrite_ KEEP)
+
+[특히 봐 주세요]
+1. 소유자(스크립트 실행 계정)의 갱신·웹 앱·트리거 쓰기가 보호 때문에 막힐 만한 경로가 있나? (예: 단순 onEdit 이 보호 칸에 쓰는 곳, 다른 계정 트리거)
+2. 사람이 적는 칸인데 잠기는 칸, 또는 자동 칸인데 열리는 칸이 있나? 계획표(보호설정.js)를 코드의 실제 입력 경로(SA_KEEP, onEdit, deptOnEdit, 타겟 칸 C9, 타겟 탭 B열)와 대조.
+3. setUnprotectedRanges / addEditors / removeEditors / protect() 사용이 실제 Apps Script API 동작과 맞나. 특히 (a) 새 행이 늘 때 입력 칸 예외가 안 따라가는 문제 → protSync 로 충분한가, (b) 소유자가 아닌 계정이 트리거를 설치했을 때, (c) 편집자 목록이 비었을 때 처리.
+4. 안전장치: 점검(dry-run) → 적용 24시간 게이트, 백업 탭, protRemoveAll 이 '[자동보호]' 설명이 붙은 것만 지우는지, 머리글을 못 찾으면 탭을 잠그지 않는 fail-open.
+5. 새 OAuth 권한(스코프)이 생겨 기존 트리거가 멈출 위험이 있는 호출이 있나 (DriveApp/UrlFetch 등은 일부러 안 씀. Session.getEffectiveUser, ss.copy, ss.getOwner 는 try 안에 있음).
+6. 시험(protect_test.js)이 놓친 위험.
+
+심각도(중대/보통/사소)와 파일:줄을 붙여 짧게 정리해 주세요. 문제가 없으면 '문제 없음'이라고 쓰세요.

@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "IWS 4F 3D 현장맵",
+  "version": "1.2.3",
+  "description": "IWS 화면 위에 4층 정비공장 3D 현장맵을 띄우고, 4F 작업자 출근 기록과 카메라 입차 기록을 30초마다 반영합니다.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://iws.bmw.co.kr/*"
+      ],
+      "js": [
+        "config.js",
+        "inject.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

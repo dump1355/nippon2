@@ -1,0 +1,1735 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>window.FIELDMAP_LIVE = true;</script><title>4층 정비공장 현장맵</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: 3D viewport left, live status panel right; stacks under 860px. */
+:root {
+  --bg: #e7eae8; --panel: #f6f7f5; --fg: #19231f; --muted: #627069; --line: #cfd6d1;
+  --accent: #1c5fd1; --accent-fg: #ffffff;
+  --scene: #cdd4d0; --floor: #b4bbb7; --paint: #f4f6f4; --aisle: #e0b416;
+  --column: #7d8682; --booth: #c3ccc8; --glass: #9cc4de; --ceil: #ffffff; --aux: #b2bab6; --ramp: #a5ada9; --metal: #5b6460;
+  --k-line: #2f6fb5; --k-bay: #d64045; --k-lift: #a52a3a; --k-jig: #5f6f80; --k-ir: #7c4dff;
+  --area: #5257c9; --k-sand: #0e9f8e; --k-spray: #e08a00; --k-polish: #c2418f; --k-body: #6b7d8c;
+  --font-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1412; --panel: #161c19; --fg: #e5ebe7; --muted: #93a09a; --line: #29322e;
+    --accent: #5b9bff; --accent-fg: #071226;
+    --scene: #0b0f0d; --floor: #262d2a; --paint: #cfd6d2; --aisle: #c99e0c;
+    --column: #4c5551; --booth: #56625d; --glass: #4d7896; --ceil: #dfe6e2; --aux: #333b38; --ramp: #2d3431; --metal: #7c8681;
+    --k-line: #5a93d6; --k-bay: #ef5b60; --k-lift: #d0485a; --k-jig: #8496aa; --k-ir: #9a78ff;
+    --area: #8d91f2; --k-sand: #25c2af; --k-spray: #f2a21f; --k-polish: #e062ae; --k-body: #98a8b6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1412; --panel: #161c19; --fg: #e5ebe7; --muted: #93a09a; --line: #29322e;
+  --accent: #5b9bff; --accent-fg: #071226;
+  --scene: #0b0f0d; --floor: #262d2a; --paint: #cfd6d2; --aisle: #c99e0c;
+  --column: #4c5551; --booth: #56625d; --glass: #4d7896; --ceil: #dfe6e2; --aux: #333b38; --ramp: #2d3431; --metal: #7c8681;
+  --k-line: #5a93d6; --k-bay: #ef5b60; --k-lift: #d0485a; --k-jig: #8496aa; --k-ir: #9a78ff;
+  --area: #8d91f2; --k-sand: #25c2af; --k-spray: #f2a21f; --k-polish: #e062ae; --k-body: #98a8b6;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px;
+}
+.app { height: 100%; display: flex; flex-direction: column; gap: 10px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+.live { font-size: 12px; font-weight: 700; color: var(--accent); }
+.live.bad { color: #d64045; }
+.stale { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 3; background: #d64045; color: #fff; font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 6px; max-width: calc(100% - 32px); text-align: center; }
+.ua { display: grid; gap: 6px; }
+.ua-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 4px; }
+.ua-row .plate { font-family: var(--font-mono); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.ua-row select { width: 100%; min-width: 0; }
+.ua-row .who { color: var(--muted); font-size: 12px; grid-column: 1 / -1; }
+select { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--fg); max-width: 100%; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.clock { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 10px; }
+.stage-wrap { position: relative; min-height: 0; min-width: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--scene); }
+#stage { position: absolute; inset: 0; }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.toolbar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap; z-index: 2; pointer-events: none; }
+.toolbar button { pointer-events: auto; }
+button {
+  font: inherit; font-size: 13px; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 4px; padding: 5px 10px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hint { position: absolute; bottom: 8px; left: 10px; right: 10px; font-size: 12px; color: var(--muted); z-index: 2; pointer-events: none; }
+.panel { min-width: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 14px; display: flex; flex-direction: column; gap: 18px; }
+h2 { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: 0.06em; }
+.kinds { display: grid; gap: 5px; }
+.kind { display: grid; grid-template-columns: 10px 96px 1fr 44px; align-items: center; gap: 8px; font-size: 13px; }
+.chip { width: 10px; height: 10px; border-radius: 2px; }
+.bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 3px; }
+.kind b { font-family: var(--font-mono); font-weight: 600; font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.detail { font-size: 13px; display: grid; gap: 4px; }
+.detail .nm { font-size: 16px; font-weight: 700; font-family: var(--font-mono); }
+.detail .nm.kr { font-family: var(--font-body); }
+.kv { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; }
+.kv span:first-child { color: var(--muted); }
+.kv span:last-child { font-variant-numeric: tabular-nums; }
+input[type="search"] { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--fg); margin-bottom: 6px; }
+.tip { position: absolute; z-index: 6; pointer-events: none; width: max-content; max-width: 300px; transform: translateY(-100%); background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; box-shadow: 0 6px 20px rgba(0,0,0,.28); font: 12.5px/1.45 var(--font-body); }
+.tip[hidden] { display: none; }
+.tip .tt-h { display: flex; gap: 8px; align-items: baseline; }
+.tip .tt-h b { font-family: var(--font-mono); font-size: 14px; }
+.tip .tt-h span, .tip .tt-m { color: var(--muted); font-size: 12px; }
+.tip .tt-w { margin: 5px 0 6px; padding: 5px 7px; background: var(--bg); border-radius: 5px; font-size: 12px; max-height: 5.2em; overflow: hidden; }
+.tip .tt-r { display: grid; grid-template-columns: 8px auto 1fr auto; gap: 6px; align-items: center; padding: 1px 0; }
+.tip .tt-r i { width: 8px; height: 8px; border-radius: 50%; }
+.tip .tt-r .n { font-weight: 500; }
+.tip .tt-r .s { color: var(--fg); font-weight: 700; }
+.tip .tt-r em { font-style: normal; font-size: 11.5px; font-weight: 700; }
+.vehs { display: grid; gap: 2px; }
+.wt { padding: 6px; border: 1px solid var(--line); border-radius: 4px; display: grid; gap: 2px; }
+.wt .h { display: flex; gap: 8px; align-items: baseline; }
+.wt .plate { font-family: var(--font-mono); font-weight: 600; font-size: 13px; }
+.wt .d { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; }
+.wt .w { color: var(--muted); font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.veh .wk { font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.veh { display: grid; grid-template-columns: 8px 78px 46px minmax(0, 1fr) 40px; align-items: center; gap: 8px; padding: 5px 6px; border: 1px solid transparent; background: transparent; text-align: left; width: 100%; }
+.veh:hover, .veh.on { background: var(--bg); border-color: var(--line); }
+.veh .plate { font-family: var(--font-mono); font-weight: 600; font-size: 12.5px; }
+.veh .where { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.veh .el { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.actions { display: grid; gap: 6px; margin-top: 10px; justify-items: start; }
+.actions:empty { display: none; }
+.note { color: var(--muted); font-size: 12px; margin: 0; }
+.err { padding: 24px; color: var(--muted); }
+@media (max-width: 860px) {
+  html, body { height: auto; }
+  .app { height: auto; }
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .stage-wrap { height: 62vh; min-height: 340px; }
+  .panel { overflow: visible; }
+}
+</style></head><body>
+
+<div class="app">
+  <header>
+    <h1>4층 정비공장 현장맵</h1>
+    <span class="sub">BMW 서비스센터 · 401 정비공장 · 4F FL EL +28.60</span>
+    <span class="clock" id="clock"></span>
+    <span class="live" id="live" hidden></span>
+  </header>
+  <div class="main">
+    <div class="stage-wrap">
+      <div id="stage"></div>
+      <div class="stale" id="stale" hidden></div>
+      <div class="toolbar">
+        <button id="b-iso" aria-pressed="true">3D 시점</button>
+        <button id="b-top" aria-pressed="false">평면 시점</button>
+        <button id="b-low" aria-pressed="false">현장 눈높이</button>
+        <button id="b-lab" aria-pressed="true">이름표</button>
+        <button id="b-demo" aria-pressed="true">데모 이동</button>
+      </div>
+      <div class="hint">드래그 회전 · 휠/핀치 확대 · 우클릭 또는 두 손가락 이동 · 차량이나 구역을 클릭</div>
+    </div>
+    <aside class="panel">
+      <section>
+        <h2>구역별 사용 현황</h2>
+        <div class="kinds" id="kinds"></div>
+      </section>
+      <section>
+        <h2>작업구역</h2>
+        <div class="kinds" id="areas"></div>
+      </section>
+      <section>
+        <h2>선택</h2>
+        <div class="detail" id="detail"></div>
+        <div class="actions" id="zoneActions"></div>
+      </section>
+      <section id="ua-sec" hidden>
+        <h2 id="ua-title">베이 미지정 차량</h2>
+        <div class="ua" id="ua"></div>
+      </section>
+      <section>
+        <h2>입고 차량</h2>
+        <input type="search" id="q" placeholder="차량번호 또는 작업자 검색" aria-label="차량번호 또는 작업자 검색">
+        <div class="vehs" id="vehs"></div>
+      </section>
+      <section id="wait-sec">
+        <h2 id="wait-title">작업대기목록</h2>
+        <div class="vehs" id="wait"></div>
+        <p class="note" id="wait-note"></p>
+      </section>
+      <p class="note" id="foot">차량번호·작업자·모델·시간은 예시 데이터입니다. 실시간 연동 시 실제 입고 데이터로 바뀝니다.</p>
+    </aside>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<script>
+(function () {
+  var stageEl = document.getElementById('stage');
+  if (typeof THREE === 'undefined' || !THREE.OrbitControls) {
+    stageEl.innerHTML = '<div class="err">3D 화면을 불러오지 못했습니다. 새로고침해 주세요.</div>';
+    return;
+  }
+  function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888888'; }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* LIVE: embedded in IWS by the extension; data comes from FieldMap.update() */
+  var LIVE = !!window.FIELDMAP_LIVE;
+  function loadJSON(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  var KINDS = [
+    { k: 'line',   name: '판금 작업라인', t: '--k-line' },
+    { k: 'bay',    name: '판금 베이',     t: '--k-bay' },
+    { k: 'lift',   name: '판금 리프트',   t: '--k-lift' },
+    { k: 'jig',    name: '지그레일',      t: '--k-jig' },
+    { k: 'ir',     name: 'IR 리프트',     t: '--k-ir' },
+    { k: 'sand',   name: '샌딩룸',        t: '--k-sand' },
+    { k: 'spray',  name: '스프레이 부스', t: '--k-spray' },
+    { k: 'polish', name: '광택존',        t: '--k-polish' },
+    { k: 'body',   name: 'BODY 부스',     t: '--k-body' }
+  ];
+  var KIND = {}; KINDS.forEach(function (K) { KIND[K.k] = K; });
+
+  /* ---------- renderer ---------- */
+  var renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+  catch (e) { stageEl.innerHTML = '<div class="err">이 브라우저에서는 3D 화면을 열 수 없습니다.</div>'; return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stageEl.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(40, 1, 0.5, 600);
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI / 2.08;
+  controls.minDistance = 8;
+  controls.maxDistance = 220;
+
+  /* Studio environment: gives paint, glass and metal something to reflect */
+  var ENV = null;
+  try {
+    if (THREE.RoomEnvironment && THREE.PMREMGenerator) {
+      var pmrem = new THREE.PMREMGenerator(renderer);
+      ENV = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
+    }
+  } catch (e) { ENV = null; }
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x7c8682, 0.5));
+  var fill = new THREE.DirectionalLight(0xdfe8ff, 0.22); fill.position.set(60, 40, -50); scene.add(fill);
+  var sun = new THREE.DirectionalLight(0xfff4e6, 0.72);
+  sun.position.set(-45, 95, 55);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 3;
+  var sc = sun.shadow.camera; sc.left = -95; sc.right = 95; sc.top = 60; sc.bottom = -60; sc.near = 10; sc.far = 260;
+  sun.shadow.bias = -0.0008;
+  scene.add(sun); scene.add(sun.target);
+
+  /* Drawing px -> scene units. 1 unit = 10 px of the drawing, about 0.53 m. */
+  var OX = 795, OZ = 355, S = 0.1, M_PER_UNIT = 0.53;
+  function X(px) { return (px - OX) * S; }
+  function Z(py) { return (py - OZ) * S; }
+
+  /* Theme-bound materials: every colour comes from a CSS token. */
+  var themed = [];
+  function tmat(token, params, Ctor) {
+    var m = new (Ctor || THREE.MeshStandardMaterial)(params || {});
+    m.color.set(css(token)); themed.push({ m: m, t: token }); return m;
+  }
+  var cache = {};
+  function shared(key, make) { return cache[key] || (cache[key] = make()); }
+
+  function box(w, h, d, mat, x, y, z, opts) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    if (opts && opts.shadow) { m.castShadow = true; m.receiveShadow = true; }
+    if (!opts || !opts.pick) m.raycast = function () {};
+    scene.add(m); return m;
+  }
+  function canvasTex(size, draw, rx, ry) {
+    var c = document.createElement('canvas'); c.width = c.height = size;
+    draw(c.getContext('2d'), size);
+    var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1);
+    t.anisotropy = 4; return t;
+  }
+
+  /* ---------- labels ---------- */
+  var labelGroup = new THREE.Group(); scene.add(labelGroup);
+  function rr(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function drawLabel(c, text, stripe, mono, sub) {
+    if (sub) {
+      var g2 = c.getContext('2d'), W = c.width; g2.clearRect(0, 0, c.width, c.height);
+      var pf = '600 40px "IBM Plex Mono", ui-monospace, Consolas, monospace', sf = '500 25px "Noto Sans KR", "Malgun Gothic", sans-serif';
+      g2.font = pf; var tw2 = g2.measureText(text).width; g2.font = sf; var sw2 = g2.measureText(sub).width;
+      var w2 = Math.min(W - 8, Math.max(tw2 + 60, sw2 + 40)), xl = W / 2 - w2 / 2;
+      g2.fillStyle = 'rgba(15,21,19,0.92)'; rr(g2, xl, 5, w2, 110, 13); g2.fill();
+      g2.fillStyle = '#f6f7f4'; rr(g2, xl + 6, 11, w2 - 12, 58, 8); g2.fill();
+      g2.fillStyle = stripe || '#888888'; rr(g2, xl + 6, 11, 15, 58, 6); g2.fill();
+      g2.textAlign = 'center'; g2.textBaseline = 'middle';
+      g2.fillStyle = '#12171a'; g2.font = pf; g2.fillText(text, W / 2 + 8, 42);
+      g2.fillStyle = '#e6ece8'; g2.font = sf; g2.fillText(sub, W / 2, 92);
+      return;
+    }
+    var g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+    g.font = mono ? '600 34px "IBM Plex Mono", monospace' : '700 32px "Noto Sans KR", sans-serif';
+    var pad = stripe ? 46 : 34;
+    var tw = g.measureText(text).width;
+    if (sub) { g.font = '500 27px "Noto Sans KR", sans-serif'; tw = Math.max(tw, g.measureText(sub).width); }
+    var w = Math.min(c.width - 8, tw + pad);
+    var x0 = c.width / 2 - w / 2, h = sub ? 104 : 64;
+    g.fillStyle = 'rgba(14,20,18,0.86)'; rr(g, x0, 8, w, h, 10); g.fill();
+    if (stripe) { g.fillStyle = stripe; rr(g, x0 + 8, 20, 10, h - 24, 4); g.fill(); }
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    var tx = c.width / 2 + (stripe ? 7 : 0);
+    g.font = mono ? '600 34px "IBM Plex Mono", monospace' : '700 32px "Noto Sans KR", sans-serif';
+    g.fillText(text, tx, 41);
+    if (sub) { g.font = '500 27px "Noto Sans KR", sans-serif'; g.fillStyle = '#d6e0db'; g.fillText(sub, tx, 82); }
+  }
+  function makeLabel(text, sx, opts) {
+    opts = opts || {};
+    var c = document.createElement('canvas'); c.width = 360; c.height = opts.sub ? 120 : 80;
+    drawLabel(c, text, opts.stripe, opts.mono, opts.sub);
+    var tex = new THREE.CanvasTexture(c);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sp.scale.set(sx, sx * c.height / 360, 1); sp.renderOrder = 10;
+    sp.userData.canvas = c; sp.userData.tex = tex;
+    return sp;
+  }
+
+  /* ---------- building ---------- */
+  var tileTex = canvasTex(256, function (g, n) {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, n, n);
+    for (var i = 0; i < 900; i++) { g.fillStyle = 'rgba(0,0,0,' + (Math.random() * 0.035) + ')'; g.fillRect(Math.random() * n, Math.random() * n, 3, 3); }
+    g.strokeStyle = 'rgba(0,0,0,0.10)'; g.lineWidth = 2; g.strokeRect(1, 1, n - 2, n - 2);
+  }, 53, 23.7);
+  var floorMat = tmat('--floor', { roughness: 0.55, metalness: 0.05, map: tileTex });
+  var hazardTex = canvasTex(64, function (g, n) {
+    g.fillStyle = '#e6b91e'; g.fillRect(0, 0, n, n); g.fillStyle = '#1b1d1c';
+    for (var i = -n; i < n * 2; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 16, 0); g.lineTo(i + 16 - n, n); g.lineTo(i - n, n); g.closePath(); g.fill(); }
+  }, 2, 1);
+  var hazardMat = new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.7 });
+  var redMat = new THREE.MeshStandardMaterial({ color: 0xc8202a, roughness: 0.45, metalness: 0.2, envMap: ENV, envMapIntensity: 0.5 });
+  /* Bay codes painted on the floor */
+  function floorText(text, x, z, w, h) {
+    var c = document.createElement('canvas'); c.width = 256; c.height = 96;
+    var g = c.getContext('2d'); g.font = '700 74px "IBM Plex Mono", ui-monospace, Consolas, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#e6b91e'; g.fillText(text, 128, 52);
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.92 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.075, z); m.raycast = function () {}; m.renderOrder = 2; scene.add(m);
+    return m;
+  }
+  var floor = box(159, 0.4, 71, floorMat, X(795), -0.2, Z(355));
+  floor.receiveShadow = true;
+  var wallMat = tmat('--column', { roughness: 0.8 });
+  (function () {
+    var wm = tmat('--booth', { roughness: 0.9 }), dado = tmat('--column', { roughness: 0.9 });
+    var win = tmat('--glass', { transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.3, envMap: ENV, envMapIntensity: 0.8 });
+    var frameM = tmat('--metal', { roughness: 0.5, metalness: 0.4 });
+    function wall(len, x, z, ry) {
+      var H = 11, g = new THREE.Group();
+      function pl(w, h, m, px, py, pz) { var p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(px, py, pz); p.raycast = function () {}; g.add(p); return p; }
+      pl(len, H, wm, 0, H / 2, 0).receiveShadow = true;
+      pl(len, 1.6, dado, 0, 0.8, 0.02);
+      var n = Math.floor(len / 9);
+      for (var i = 0; i < n; i++) {
+        var wx = -len / 2 + (i + 0.5) * (len / n);
+        pl(5.4, 3.4, frameM, wx, 7.2, 0.03); pl(5.0, 3.0, win, wx, 7.2, 0.05);
+        pl(0.12, 3.0, frameM, wx, 7.2, 0.06);
+      }
+      g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    }
+    wall(157.4, X(795), Z(8), 0);
+    wall(69.4, X(8), Z(355), Math.PI / 2);
+    wall(69.4, X(1582), Z(355), -Math.PI / 2);
+  })();
+  [[0, 0, 1590, 8], [0, 702, 1590, 710], [0, 0, 8, 710], [1582, 0, 1590, 710]].forEach(function (r) {
+    var w = (r[2] - r[0]) * S, d = (r[3] - r[1]) * S;
+    box(w, 1.2, d, wallMat, X((r[0] + r[2]) / 2), 0.6, Z((r[1] + r[3]) / 2), { shadow: true });
+  });
+  var colXs = [355, 503, 650, 797, 940, 1090], colYs = [20, 160, 302, 438, 555, 698];
+  colXs.forEach(function (cx) { colYs.forEach(function (cy) {
+    box(1.0, 9.5, 1.0, wallMat, X(cx), 4.75, Z(cy), { shadow: true });
+    box(1.08, 1.4, 1.08, hazardMat, X(cx), 0.7, Z(cy));
+    if ((cx + cy) % 3 === 0) {   /* fire extinguisher on some columns */
+      var ex = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.9, 12), redMat); ex.position.set(X(cx) + 0.72, 1.3, Z(cy)); ex.raycast = function () {}; ex.castShadow = true; scene.add(ex);
+      box(0.1, 0.25, 0.1, shared('exTop', function () { return new THREE.MeshStandardMaterial({ color: 0x1b1d1c }); }), X(cx) + 0.72, 1.87, Z(cy));
+    }
+  }); });
+
+  var auxMat = tmat('--aux', { roughness: 0.9 });
+  function auxBlock(r, h, name, lw) {
+    var w = (r[2] - r[0]) * S, d = (r[3] - r[1]) * S;
+    var m = box(w, h, d, auxMat, X((r[0] + r[2]) / 2), h / 2, Z((r[1] + r[3]) / 2), { shadow: true });
+    var l = makeLabel(name, lw || 10); l.position.set(m.position.x, h + 2.2, m.position.z); labelGroup.add(l);
+  }
+  function storeRoom(r, name, lw, rackRows) {
+    var x1 = X(r[0]), x2 = X(r[2]), z1 = Z(r[1]), z2 = Z(r[3]), w = x2 - x1, d = z2 - z1, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, H = 3.4, t = 0.3;
+    box(w, 0.1, d, auxMat, cx, 0.05, cz).receiveShadow = true;
+    box(w, H, t, auxMat, cx, H / 2, z1, { shadow: true }); box(t, H, d, auxMat, x1, H / 2, cz, { shadow: true });
+    box(t, H, d, auxMat, x2, H / 2, cz, { shadow: true });
+    box(w * 0.38, H, t, auxMat, x1 + w * 0.19, H / 2, z2, { shadow: true }); box(w * 0.38, H, t, auxMat, x2 - w * 0.19, H / 2, z2, { shadow: true });   /* doorway in the middle */
+    var rack = shared('rack', function () { return tmat('--metal', { roughness: 0.5, metalness: 0.5 }); });
+    var cartons = [0xb58a55, 0xa67c4a, 0xc49a66, 0x8d9aa5, 0xd9d4c5].map(function (c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }); });
+    for (var i = 0; i < rackRows; i++) {
+      var rz = z1 + 2 + i * ((d - 5) / Math.max(1, rackRows - 1));
+      [0.9, 1.9, 2.9].forEach(function (y) { box(w - 5, 0.1, 1.3, rack, cx, y, rz); });
+      [-1, 1].forEach(function (sd) { box(0.14, 3, 1.3, rack, cx + sd * (w - 5) / 2, 1.5, rz); });
+      for (var k = 0; k < Math.floor((w - 6) / 1.7); k++) {
+        var bx0 = x1 + 3.4 + k * 1.7, lvl = (k * 7 + i * 3) % 3, ht = 0.5 + ((k * 13 + i * 5) % 4) * 0.1;
+        if ((k + i) % 5 === 4) continue;
+        box(1.2, ht, 1.0, cartons[(k + i * 2) % cartons.length], bx0, 0.95 + lvl + ht / 2 - (lvl ? 0 : 0), rz, { shadow: true });
+      }
+    }
+    var l = makeLabel(name, lw || 10); l.position.set(cx, H + 2.4, cz); labelGroup.add(l);
+  }
+  storeRoom([12, 12, 330, 288], '405 도장부 부품창고', 12, 4);
+  storeRoom([12, 300, 195, 698], '406 판금부 탈거창고', 12, 5);
+  auxBlock([200, 300, 322, 560], 4, '계단 · EV', 8);
+  auxBlock([1085, 12, 1180, 155], 6, '카리프트 4000kg', 10);
+  auxBlock([1262, 12, 1445, 160], 4, '계단 · 화장실', 9);
+  auxBlock([1325, 470, 1395, 548], 4, '화물용 EV', 8);
+  var rampMat = tmat('--ramp', { roughness: 0.9 });
+  var ramp = box(37, 0.25, 43, rampMat, X(1405), 0.13, Z(490)); ramp.receiveShadow = true;
+  var rl = makeLabel('차량 램프 (UP/DN)', 12); rl.position.set(X(1405), 3, Z(600)); labelGroup.add(rl);
+
+  /* Aisle markings */
+  var aisleMat = tmat('--aisle', { roughness: 0.6 });
+  function stripe(x1, z1, x2, z2, mat, wdt) {
+    var w = Math.abs(x2 - x1) || wdt, d = Math.abs(z2 - z1) || wdt;
+    box(w, 0.04, d, mat, (x1 + x2) / 2, 0.03, (z1 + z2) / 2);
+  }
+  stripe(X(360), Z(178), X(1090), Z(178), aisleMat, 0.25);
+  stripe(X(360), Z(296), X(1015), Z(296), aisleMat, 0.25);
+  stripe(X(360), Z(660), X(1090), Z(660), aisleMat, 0.25);
+  var A1 = makeLabel('주 통로', 7); A1.position.set(X(370) + 3, 1.6, Z(237)); labelGroup.add(A1);
+
+  /* ---------- zones ---------- */
+  var zones = [], zoneById = {}, pickables = [];
+  var paintMat = tmat('--paint', { roughness: 0.5 });
+  var gratingTex = canvasTex(64, function (g, s) {
+    g.fillStyle = '#3a3f3d'; g.fillRect(0, 0, s, s);
+    g.strokeStyle = '#6a716e'; g.lineWidth = 3;
+    for (var i = 0; i <= s; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, s); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(s, i); g.stroke(); }
+  }, 1, 1);
+  var checkerTex = canvasTex(128, function (g) {
+    for (var i = 0; i < 8; i++) for (var j = 0; j < 8; j++) { g.fillStyle = (i + j) % 2 ? '#202423' : '#eef1ef'; g.fillRect(i * 16, j * 16, 16, 16); }
+  }, 4, 4);
+
+  function addZone(id, name, kind, rect, door, aisle, extra) {
+    var x1 = X(rect[0]), x2 = X(rect[2]), z1 = Z(rect[1]), z2 = Z(rect[3]);
+    var z = {
+      id: id, name: name, kind: kind, x1: x1, x2: x2, z1: z1, z2: z2,
+      cx: (x1 + x2) / 2, cz: (z1 + z2) / 2, w: x2 - x1, d: z2 - z1,
+      door: door, aisle: aisle, liftH: 0, liftY: 0, liftTarget: 0, liftParts: [], irMats: []
+    };
+    z.slots = [{ x: z.cx, z: z.cz, v: null }];
+    z.area = rect[1] < 175 ? 'W3' : (rect[1] < 445 ? 'W2' : 'W1');
+    if (extra) for (var k in extra) z[k] = extra[k];
+    var padMat = tmat(KIND[kind].t, { transparent: true, opacity: 0.13, depthWrite: false });
+    var pad = box(z.w, 0.06, z.d, padMat, z.cx, 0.04, z.cz, { pick: true });
+    pad.userData.zone = z; pickables.push(pad); z.pad = pad;
+    var edgeMat = new THREE.LineBasicMaterial({ color: css(KIND[kind].t) });
+    var h = z.edgeH || 0.3;
+    var edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(z.w, h, z.d)), edgeMat);
+    edges.position.set(z.cx, h / 2 + 0.05, z.cz); scene.add(edges);
+    z.edgeMat = edgeMat;
+    zones.push(z); zoneById[id] = z;
+    return z;
+  }
+  function zoneLabel(z, text, sx, y) {
+    var l = makeLabel(text, sx); l.position.set(z.cx, y, z.cz); labelGroup.add(l); z.tag = l; return l;
+  }
+  function outline(z, inset, mat, wdt) {
+    var a = z.x1 + inset, b = z.x2 - inset, c = z.z1 + inset, d = z.z2 - inset, t = wdt || 0.18;
+    stripe(a, c, b, c, mat, t); stripe(a, d, b, d, mat, t); stripe(a, c, a, d, mat, t); stripe(b, c, b, d, mat, t);
+  }
+
+  /* Enclosed booth: three solid walls, a glass or curtain front, filter ceiling, light strips. */
+  function booth(z, h, front, frontType, roofDuct) {
+    z.edgeH = h;
+    var wm = shared('boothWall', function () { return tmat('--booth', { transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.7 }); });
+    var gm = shared('glass', function () { return tmat('--glass', { transparent: true, opacity: 0.22, depthWrite: false, metalness: 0.2, roughness: 0.1 }); });
+    var cm = shared('ceil', function () { return tmat('--ceil', { transparent: true, opacity: 0.16, depthWrite: false }); });
+    var t = 0.22;
+    var backZ = front === 'bottom' ? z.z1 : z.z2;
+    var frontZ = front === 'bottom' ? z.z2 : z.z1;
+    box(z.w, h, t, wm, z.cx, h / 2, backZ);
+    z.wallL = box(t, h, z.d, wm, z.x1, h / 2, z.cz);
+    z.wallR = box(t, h, z.d, wm, z.x2, h / 2, z.cz);
+    if (frontType === 'glass') {
+      var pw = z.w / 2 - 0.3;
+      box(pw, h - 1.2, 0.08, gm, z.cx - pw / 2 - 0.15, (h - 1.2) / 2, frontZ);
+      box(pw, h - 1.2, 0.08, gm, z.cx + pw / 2 + 0.15, (h - 1.2) / 2, frontZ);
+      box(z.w, 1.2, t, wm, z.cx, h - 0.6, frontZ);
+    } else {
+      var curt = tmat(KIND[z.kind].t, { transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+      var n = Math.max(4, Math.floor(z.w / 0.75));
+      for (var i = 0; i < n; i++) {
+        var sx = z.x1 + (i + 0.5) * (z.w / n);
+        box(z.w / n - 0.12, h - 1.0, 0.04, curt, sx, (h - 1.0) / 2, frontZ);
+      }
+      box(z.w, 1.0, t, wm, z.cx, h - 0.5, frontZ);
+    }
+    box(z.w, 0.2, z.d, cm, z.cx, h, z.cz);
+    var lightMat = shared('strip', function () { return new THREE.MeshBasicMaterial({ color: 0xfff6dc }); });
+    box(0.25, 0.25, z.d - 1.2, lightMat, z.x1 + 0.45, h - 0.5, z.cz);
+    box(0.25, 0.25, z.d - 1.2, lightMat, z.x2 - 0.45, h - 0.5, z.cz);
+    var gr = new THREE.MeshStandardMaterial({ map: gratingTex.clone(), roughness: 0.9 });
+    gr.map.needsUpdate = true; gr.map.repeat.set(z.w / 1.6, z.d / 1.6);
+    var g = box(z.w - 0.6, 0.05, z.d - 0.6, gr, z.cx, 0.08, z.cz); g.receiveShadow = true;
+    var signMat = tmat(KIND[z.kind].t, { roughness: 0.5 });
+    box(z.w * 0.6, 0.8, 0.12, signMat, z.cx, h - 0.6, frontZ + (front === 'bottom' ? 0.18 : -0.18));
+    if (roofDuct) {
+      var dm = shared('duct', function () { return tmat('--metal', { metalness: 0.6, roughness: 0.4 }); });
+      var duct = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 3.4, 18), dm);
+      duct.position.set(z.x2 - 2, h + 1.7, backZ + (front === 'bottom' ? 2 : -2)); duct.castShadow = true; duct.raycast = function () {};
+      scene.add(duct);
+    }
+    var edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(z.w, h, z.d)), z.edgeMat);
+    edges.position.set(z.cx, h / 2, z.cz); scene.add(edges);
+  }
+
+  /* Removed bumpers / outer panels on paint stands */
+  /* Workshop tool trolley: red cabinet, drawers, black top, castors */
+  function toolCart(x, z) {
+    var dk = shared('cartDark', function () { return new THREE.MeshStandardMaterial({ color: 0x17191b, roughness: 0.6 }); });
+    var ch = shared('cartChrome', function () { return new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.3, metalness: 0.8, envMap: ENV }); });
+    box(1.25, 1.3, 0.8, redMat, x, 0.9, z, { shadow: true });
+    box(1.33, 0.1, 0.88, dk, x, 1.6, z);
+    [0.55, 0.9, 1.25].forEach(function (y) { box(1.05, 0.05, 0.04, ch, x, y, z + 0.41); });
+    box(0.06, 0.5, 0.06, ch, x + 0.7, 1.35, z);
+    [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]].forEach(function (p) { box(0.14, 0.24, 0.14, dk, x + p[0], 0.12, z + p[1]); });
+  }
+  /* Sanding room: dust-extraction arm on the back wall and a sander trolley */
+  function sandGear(z) {
+    var mt = shared('gearMetal', function () { return tmat('--metal', { roughness: 0.45, metalness: 0.6 }); });
+    var yl = shared('gearYellow', function () { return new THREE.MeshStandardMaterial({ color: 0xe0a81c, roughness: 0.5 }); });
+    box(0.22, 5.6, 0.22, mt, z.x1 + 0.6, 2.8, z.z2 - 0.6);
+    box(z.w / 2 - 0.4, 0.2, 0.2, mt, z.x1 + 0.6 + (z.w / 2 - 0.4) / 2, 5.5, z.z2 - 0.6);
+    box(0.2, 0.2, 2.4, mt, z.cx, 5.5, z.z2 - 1.8);
+    box(1.5, 0.3, 1.5, mt, z.cx, 5.3, z.z2 - 3.2, { shadow: true });
+    box(0.7, 0.9, 0.7, yl, z.x2 - 0.8, 0.55, z.z2 - 0.9, { shadow: true });
+    var hose = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.3, 14), shared('cartDark', function () { return new THREE.MeshStandardMaterial({ color: 0x17191b, roughness: 0.6 }); }));
+    hose.position.set(z.x2 - 0.8, 1.15, z.z2 - 0.9); hose.raycast = function () {}; scene.add(hose);
+  }
+  /* Spray booth: paint mixing trolley and the air-handling unit on the roof */
+  function sprayGear(z, h) {
+    var mt = shared('gearMetal', function () { return tmat('--metal', { roughness: 0.45, metalness: 0.6 }); });
+    var px = z.x1 + 1.1, pz = z.z2 - 1.4;
+    box(1.2, 0.08, 0.8, mt, px, 1.25, pz); box(1.2, 0.08, 0.8, mt, px, 0.5, pz);
+    [[-0.55, -0.35], [0.55, -0.35], [-0.55, 0.35], [0.55, 0.35]].forEach(function (p) { box(0.07, 1.25, 0.07, mt, px + p[0], 0.63, pz + p[1]); });
+    [0x1f5ca8, 0xd8dadc, 0x8e1f2a, 0x16191c].forEach(function (c, i) {
+      var can = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.36, 12), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.3 }));
+      can.position.set(px - 0.4 + (i % 2) * 0.42 + (i > 1 ? 0.2 : 0), 1.47, pz - 0.15 + (i > 1 ? 0.3 : 0)); can.raycast = function () {}; scene.add(can);
+    });
+    box(z.w * 0.5, 2.0, 3.2, mt, z.cx - 1.2, h + 1.25, z.z1 + 2.4, { shadow: true });
+    box(z.w * 0.5 - 0.6, 0.5, 0.12, shared('louver', function () { return new THREE.MeshStandardMaterial({ color: 0x1d2022, roughness: 0.7 }); }), z.cx - 1.2, h + 1.35, z.z1 + 4.02);
+  }
+  function partsStands(z, rowZ, n) {
+    var sm = shared('stand', function () { return tmat('--metal', { metalness: 0.5, roughness: 0.4 }); });
+    var primer = shared('primerPart', function () { return new THREE.MeshStandardMaterial({ color: 0xb8b3a3, roughness: 0.6 }); });
+    var span = z.w - 2.4;
+    for (var i = 0; i < n; i++) {
+      var px = z.x1 + 1.2 + span * (i + 0.5) / n;
+      box(0.15, 1.6, 0.15, sm, px - 1.1, 0.8, rowZ, {});
+      box(0.15, 1.6, 0.15, sm, px + 1.1, 0.8, rowZ, {});
+      box(2.6, 0.12, 0.6, sm, px, 0.1, rowZ, {});
+      var part = i % 3 === 2
+        ? box(2.0, 1.1, 0.12, primer, px, 2.0, rowZ, { shadow: true })            /* door / fender panel */
+        : box(3.0, 0.75, 0.55, primer, px, 1.9, rowZ, { shadow: true });          /* bumper */
+      part.rotation.x = i % 3 === 2 ? 0 : -0.25;
+    }
+  }
+  function twoPostLift(z) {
+    z.liftH = 2.6;
+    var pm = shared('liftPost', function () { return tmat('--k-lift', { roughness: 0.5, metalness: 0.3 }); });
+    if (z.kind === 'ir') pm = shared('irPost', function () { return tmat('--k-ir', { roughness: 0.5, metalness: 0.3 }); });
+    var am = shared('arm', function () { return tmat('--metal', { metalness: 0.6, roughness: 0.4 }); });
+    [-1, 1].forEach(function (s) {
+      var px = z.cx + s * (z.w / 2 + 0.35);
+      box(0.7, 6.2, 0.9, pm, px, 3.1, z.cz, { shadow: true });
+      box(0.9, 0.5, 1.1, am, px, 0.25, z.cz);
+      [-1, 1].forEach(function (t) {
+        var arm = box(1.9, 0.18, 0.3, am, z.cx + s * (z.w / 2 - 0.55), 0.5, z.cz + t * 1.4);
+        arm.userData.baseY = 0.5; z.liftParts.push(arm);
+      });
+    });
+  }
+  function inGroundLift(z) {
+    z.liftH = 2.4;
+    var am = shared('arm', function () { return tmat('--metal', { metalness: 0.6, roughness: 0.4 }); });
+    var pit = new THREE.MeshStandardMaterial({ color: 0x202423, roughness: 0.9 });
+    box(z.w - 0.6, 0.04, z.d - 0.8, pit, z.cx, 0.07, z.cz);
+    [-1, 1].forEach(function (s) {
+      var rw = box(1.0, 0.25, z.d - 1.4, am, z.cx + s * 1.05, 0.15, z.cz, { shadow: true });
+      rw.userData.baseY = 0.15; z.liftParts.push(rw);
+    });
+    var ram = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1, 14), am);
+    ram.raycast = function () {}; ram.position.set(z.cx, 0.1, z.cz); scene.add(ram);
+    ram.userData.ram = true; z.liftParts.push(ram);
+  }
+  function irLamp(z, side) {
+    var pole = shared('irPole', function () { return tmat('--metal', { metalness: 0.5, roughness: 0.4 }); });
+    var px = side > 0 ? z.x2 + 1.3 : z.x1 - 1.3;
+    var pz = z.z1 + 2.2;
+    var base = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.9, 0.2, 16), pole); base.position.set(px, 0.1, pz); base.raycast = function () {}; scene.add(base);
+    box(0.18, 5.8, 0.18, pole, px, 3, pz);
+    box(Math.abs(px - z.cx) + 0.4, 0.15, 0.15, pole, (px + z.cx) / 2, 5.8, pz);
+    var lampMat = new THREE.MeshStandardMaterial({ color: 0x3a1a0a, emissive: 0xff5a1a, emissiveIntensity: 0.1, roughness: 0.4 });
+    box(2.6, 0.35, 1.6, lampMat, z.cx, 5.55, pz, { shadow: true });
+    z.irMats.push(lampMat);
+  }
+
+  /* Top row: polish zone, spray booths P09-P11, body booth */
+  var polish = addZone('polish', '광택존', 'polish', [362, 18, 503, 168], 'bottom', 'A', { liftH: 0 });
+  (function () {
+    var m = new THREE.MeshStandardMaterial({ map: checkerTex, roughness: 0.5 });
+    var f = box(polish.w - 0.4, 0.05, polish.d - 0.4, m, polish.cx, 0.08, polish.cz); f.receiveShadow = true;
+    var pole = tmat('--metal', { metalness: 0.5 });
+    [[polish.x1 + 0.5, polish.z1 + 0.5], [polish.x2 - 0.5, polish.z1 + 0.5], [polish.x1 + 0.5, polish.z2 - 0.5], [polish.x2 - 0.5, polish.z2 - 0.5]].forEach(function (p) {
+      box(0.25, 6.5, 0.25, pole, p[0], 3.25, p[1], { shadow: true });
+    });
+    var lm = new THREE.MeshBasicMaterial({ color: 0xf2f7ff });
+    for (var i = 0; i < 4; i++) box(polish.w - 1, 0.18, 0.35, lm, polish.cx, 6.4, polish.z1 + 2.5 + i * (polish.d - 5) / 3);
+    box(0.25, 0.25, polish.d - 1, pole, polish.x1 + 0.5, 6.5, polish.cz);
+    box(0.25, 0.25, polish.d - 1, pole, polish.x2 - 0.5, 6.5, polish.cz);
+    zoneLabel(polish, '광택존', 7, 8.6);
+    toolCart(polish.x2 - 1.4, polish.z1 + 1.4);
+  })();
+  ['P09', 'P10', 'P11'].forEach(function (n, i) {
+    var x = 510 + i * 145;
+    var z = addZone(n, n + ' 스프레이 부스', 'spray', [x, 18, x + 138, 168], 'bottom', 'A');
+    booth(z, 9, 'bottom', 'glass', true);
+    /* up to three cars side by side, panel/bumper stands along the back wall */
+    z.slots = [{ x: z.cx - 4.5, z: z.cz + 1.6, v: null }, { x: z.cx, z: z.cz + 1.6, v: null }, { x: z.cx + 4.5, z: z.cz + 1.6, v: null }];
+    partsStands(z, z.z1 + 1.6, 3);
+    sprayGear(z, 9);
+    zoneLabel(z, n + ' 스프레이', 9, 12.5);
+  });
+  var bodyZ = addZone('B10', 'B10 BODY BOOTH', 'body', [950, 18, 1075, 168], 'bottom', 'A');
+  booth(bodyZ, 8, 'bottom', 'glass', false);
+  zoneLabel(bodyZ, 'B10 BODY', 8, 10.5);
+
+  /* Sanding rooms P08..P01: door on the main-aisle side, dust curtain */
+  var P = ['P08', 'P07', 'P06', 'P05', 'P04', 'P03', 'P02', 'P01'];
+  var sandX = [395, 465, 540, 613, 688, 763, 833, 905];
+  P.forEach(function (n, i) {
+    var z = addZone(n, n + ' 샌딩룸', 'sand', [sandX[i] - 34, 304, sandX[i] + 34, 436], 'top', 'A');
+    booth(z, 6.5, 'top', 'curtain', false);
+    sandGear(z);
+    z.slots = sandSlots(z);
+    z.code = n; z.baseName = z.name;
+    z.lab = zoneLabel(z, n + ' 샌딩', 6.5, 9);
+  });
+  /* One car fully inside; a second car parks with only the damaged end (bumper/panel) under the curtain. */
+  function sandSlots(z) { return [{ x: z.cx, z: z.z2 - 5.0, v: null }, { x: z.cx, z: z.z1 - 1.3, v: null, half: true }]; }
+  /* Neighbouring rooms can be opened into one: 3 cars inside + 2 half-in at the curtain. */
+  var SAND_PAIRS = [['P08', 'P07'], ['P06', 'P05'], ['P04', 'P03'], ['P02', 'P01']];
+  function pairOf(z) {
+    for (var i = 0; i < SAND_PAIRS.length; i++) if (SAND_PAIRS[i].indexOf(z.code) >= 0) return [zoneById[SAND_PAIRS[i][0]], zoneById[SAND_PAIRS[i][1]]];
+    return null;
+  }
+  function relabel(z, text) { drawLabel(z.lab.userData.canvas, text); z.lab.userData.tex.needsUpdate = true; }
+  function setMerged(a, b, on) {
+    if (!!a.mergedWith === on) return true;
+    var vs = a.slots.concat(b.slots).map(function (s) { return s.v; }).filter(Boolean);
+    if (vs.length > (on ? 5 : 4)) return false;
+    vs.forEach(function (v) { v.zone = null; });
+    if (on) {
+      var mc = (a.x1 + b.x2) / 2, zi = a.z2 - 5.0, zh = a.z1 - 1.3;
+      a.slots = [{ x: mc - 4.5, z: zi, v: null }, { x: mc, z: zi, v: null }, { x: mc + 4.5, z: zi, v: null },
+                 { x: mc - 3.4, z: zh, v: null, half: true }, { x: mc + 3.4, z: zh, v: null, half: true }];
+      b.slots = [];
+      a.mergedWith = b; b.mergedInto = a;
+      a.name = a.code + '·' + b.code + ' 샌딩룸 (묶음)';
+      relabel(a, a.code + '+' + b.code + ' 샌딩 묶음'); a.lab.position.x = mc;
+    } else {
+      a.slots = sandSlots(a); b.slots = sandSlots(b);
+      a.mergedWith = null; b.mergedInto = null;
+      a.name = a.baseName;
+      relabel(a, a.code + ' 샌딩'); a.lab.position.x = a.cx;
+    }
+    a.wallR.visible = !on; b.wallL.visible = !on; b.lab.visible = !on;
+    vs.forEach(function (v) {
+      var t = (on || firstFree(a) >= 0) ? a : b;
+      moveVehicle(v, t, firstFree(t), true);
+    });
+    return true;
+  }
+
+  /* Jig rail + sheet-metal lift beside it */
+  var jig = addZone('B11', 'B11 지그레일', 'jig', [1020, 306, 1085, 430], 'top', 'A', { liftH: 1.1 });
+  (function () {
+    var jm = tmat('--k-jig', { metalness: 0.4, roughness: 0.5 });
+    var oct = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.5, 8, 1, true), jm);
+    oct.scale.set(jig.w / 2 - 0.2, 1, jig.d / 2 - 0.2); oct.position.set(jig.cx, 0.3, jig.cz); oct.rotation.y = Math.PI / 8;
+    oct.material.side = THREE.DoubleSide; oct.raycast = function () {}; scene.add(oct);
+    [-1, 1].forEach(function (s) {
+      box(0.5, 0.7, jig.d - 2, jm, jig.cx + s * 1.3, 0.45, jig.cz, { shadow: true });
+      [-1, 1].forEach(function (t) { box(0.45, 1.6, 0.45, jm, jig.cx + s * 1.3, 0.8, jig.cz + t * (jig.d / 2 - 2.2), { shadow: true }); });
+    });
+    zoneLabel(jig, 'B11 지그', 6.5, 4.5);
+  })();
+  var liftS = addZone('B12', 'B12 판금 리프트', 'lift', [965, 320, 1005, 415], 'top', 'A');
+  twoPostLift(liftS); zoneLabel(liftS, 'B12 리프트', 7.5, 8);
+
+  /* Bottom row: sheet-metal bays P08..P03 (red), IR lifts (purple) */
+  var bayX = [[375, 420], [442, 482], [518, 558], [593, 632], [668, 710], [738, 778]];
+  bayX.forEach(function (r, i) {
+    var code = 'B0' + (i + 1);
+    var z = addZone(code, code + ' 판금 베이', 'bay', [r[0], 455, r[1], 548], 'bottom', 'B');
+    outline(z, 0, shared('bayLine', function () { return tmat('--k-bay', { roughness: 0.6 }); }), 0.22);
+    toolCart(z.x2 + 1.0, z.z1 + 1.2);
+    zoneLabel(z, code, 4.5, 4.2);
+  });
+  var irDefs = [
+    ['B07', 'B07 IR 작업', [817, 455, 858, 548], null],
+    ['B49', 'B49 IR 리프트', [887, 455, 930, 548], 'post'],
+    ['B50', 'B50 IR 리프트', [965, 455, 1005, 548], 'post'],
+    ['B51', 'B51 매립식 IR 리프트', [1035, 455, 1075, 548], 'pit']
+  ];
+  irDefs.forEach(function (d, i) {
+    var z = addZone(d[0], d[1], 'ir', d[2], 'bottom', 'B');
+    outline(z, 0, shared('irLine', function () { return tmat('--k-ir', { roughness: 0.6 }); }), 0.22);
+    if (d[3] === 'post') twoPostLift(z);
+    if (d[3] === 'pit') inGroundLift(z);
+    irLamp(z, i % 2 ? 1 : -1);
+    zoneLabel(z, d[0] + (d[3] === 'pit' ? ' 매립 IR' : ' IR'), 6.5, 9.4);
+  });
+
+  /* Work line in front of the bays: cars parked sideways in one row (nose to the west) */
+  for (var li = 0; li < 7; li++) {
+    var lcx = 362 + 104 * (li + 0.5);
+    var lz = addZone('L' + (li + 1), '작업라인 L' + (li + 1), 'line', [lcx - 50, 566, lcx + 50, 648], 'bottom', 'B', { yaw: Math.PI / 2 });
+    outline(lz, 0, paintMat, 0.14);
+    var ll = makeLabel('L' + (li + 1), 3.2, { mono: true }); ll.position.set(lz.x2 - 1.6, 0.9, lz.z2 - 1.2); labelGroup.add(ll);
+  }
+  stripe(X(362), Z(566) - 0.6, X(1090), Z(566) - 0.6, aisleMat, 0.2);
+  var lineTitle = makeLabel('판금 작업라인', 9); lineTitle.position.set(X(330) + 5, 2.4, Z(607)); labelGroup.add(lineTitle);
+
+  /* Work areas as set in the bay-management screen: 4F-W1 / W2 / W3 */
+  var AREAS = [
+    { id: 'W3', rect: [356, 12, 1085, 174], ly: 9 },
+    { id: 'W2', rect: [340, 177, 1095, 442], ly: 3 },
+    { id: 'W1', rect: [340, 446, 1095, 700], ly: 3 }
+  ];
+  AREAS.forEach(function (a) {
+    var r = a.rect, w = (r[2] - r[0]) * S, d = (r[3] - r[1]) * S, cx = X((r[0] + r[2]) / 2), cz = Z((r[1] + r[3]) / 2);
+    box(w, 0.02, d, tmat('--area', { transparent: true, opacity: 0.1, depthWrite: false }), cx, 0.015, cz);
+    var e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, 0.5, d)), tmat('--area', {}, THREE.LineBasicMaterial));
+    e.position.set(cx, 0.25, cz); scene.add(e);
+    var l = makeLabel('4F-' + a.id, 6.5); l.position.set(X(r[2]) + 4, a.ly, cz); labelGroup.add(l);
+  });
+
+  zones.forEach(function (z) {
+    if (z.kind === 'line' || z.kind === 'polish') return;
+    var fz = z.door === 'top' ? z.z1 - 1.7 : (z.aisle === 'A' ? z.z2 + 2.0 : z.z2 + 0.85);
+    floorText(z.id, z.cx, fz, Math.min(3.4, z.w), 1.25);
+    if (z.kind === 'spray' || z.kind === 'body') box(z.w - 0.6, 0.05, 0.55, hazardMat, z.cx, 0.05, z.z2 + 0.45);
+  });
+  /* dashed centre line in the main aisle */
+  (function () {
+    var dm = tmat('--paint', { roughness: 0.6 });
+    for (var px = 372; px < 1080; px += 34) box(1.9, 0.03, 0.16, dm, X(px) + 0.95, 0.03, Z(237));
+  })();
+
+  /* ---------- vehicles ---------- */
+  var PAINTS = [
+    ['알파인 화이트', 0xe9ecef], ['블랙 사파이어', 0x16191c], ['미네랄 그레이', 0x5f656b], ['포티마오 블루', 0x1f5ca8],
+    ['글레이셔 실버', 0xb9bfc5], ['브루클린 그레이', 0x8c9196], ['카본 블랙', 0x1b2230], ['멜버른 레드', 0x8e1f2a]
+  ];
+  var tireMat = new THREE.MeshStandardMaterial({ color: 0x18191a, roughness: 0.9 });
+  var rimMat = new THREE.MeshStandardMaterial({ color: 0x9aa1a6, metalness: 0.8, roughness: 0.3 });
+  var glassMat = new THREE.MeshStandardMaterial({ color: 0x1b2430, metalness: 0.3, roughness: 0.12 });
+  var headMat = new THREE.MeshBasicMaterial({ color: 0xf4f8ff });
+  var tailMat = new THREE.MeshBasicMaterial({ color: 0xd2202e });
+  var geoCache = {};
+  /* Car body lofted through cross-sections. Station: [z, halfWidth, bottom, beltline, (roof, roofHalfWidth), type]
+     type of the stretch that starts at the station: h = metal only, w = windscreen, c = cabin (side glass), r = rear window */
+  var CAR_ST = {
+    sedan: [[-4.40, 1.20, 0.80, 1.02, 'h'], [-4.28, 1.48, 0.58, 1.22, 'h'], [-3.70, 1.63, 0.50, 1.38, 'h'], [-2.50, 1.68, 0.50, 1.50, 'h'],
+            [-2.15, 1.68, 0.50, 1.54, 1.60, 1.34, 'w'], [-0.95, 1.68, 0.50, 1.58, 2.50, 1.20, 'c'], [0.20, 1.68, 0.50, 1.60, 2.58, 1.22, 'c'],
+            [1.45, 1.68, 0.50, 1.62, 2.50, 1.18, 'r'], [2.75, 1.68, 0.50, 1.62, 1.68, 1.32, 'h'], [3.70, 1.64, 0.52, 1.58, 'h'],
+            [4.28, 1.50, 0.60, 1.42, 'h'], [4.40, 1.25, 0.82, 1.15, 'h']],
+    suv:   [[-4.60, 1.25, 0.90, 1.25, 'h'], [-4.46, 1.52, 0.66, 1.50, 'h'], [-3.80, 1.66, 0.58, 1.72, 'h'], [-2.60, 1.70, 0.58, 1.86, 'h'],
+            [-2.25, 1.70, 0.58, 1.90, 1.96, 1.36, 'w'], [-1.10, 1.70, 0.58, 1.94, 2.98, 1.24, 'c'], [0.50, 1.70, 0.58, 1.96, 3.08, 1.26, 'c'],
+            [2.60, 1.70, 0.58, 1.98, 3.05, 1.24, 'c'], [3.75, 1.68, 0.58, 1.98, 2.95, 1.20, 'r'], [4.42, 1.60, 0.62, 1.95, 2.01, 1.30, 'h'],
+            [4.60, 1.35, 0.90, 1.60, 'h']]
+  };
+  function loftCar(sts) {
+    var N = 14, pos = [], P = [], Gl = [];
+    function ring(s) {
+      var w = s[1], b = s[2], bl = s[3], cab = s.length > 5, rf = cab ? s[4] : bl + 0.07, rw = cab ? s[5] : w * 0.8;
+      var e = Math.min(0.16, (rf - bl) * 0.45);
+      var h = [[0, b], [w * 0.82, b], [w, b + 0.3], [w, bl - 0.2], [w * 0.96, bl], [rw + 0.05, rf - e], [rw * 0.8, rf], [0, rf]];
+      var pts = h.slice();
+      for (var i = 6; i >= 1; i--) pts.push([-h[i][0], h[i][1]]);
+      return pts;
+    }
+    sts.forEach(function (s) { ring(s).forEach(function (p) { pos.push(p[0], p[1], s[0]); }); });
+    for (var i = 0; i < sts.length - 1; i++) {
+      var t = sts[i][sts[i].length - 1];
+      for (var j = 0; j < N; j++) {
+        var a = i * N + j, b2 = i * N + (j + 1) % N, c = (i + 1) * N + j, d = (i + 1) * N + (j + 1) % N;
+        var side = (j === 4 || j === 9), top = (j >= 5 && j <= 8);
+        var glass = (side && t !== 'h') || (top && (t === 'w' || t === 'r'));
+        (glass ? Gl : P).push(a, c, b2, b2, c, d);
+      }
+    }
+    var f0 = sts[0], fl = sts[sts.length - 1], last = (sts.length - 1) * N;
+    var n0 = pos.length / 3; pos.push(0, (f0[2] + f0[3]) / 2, f0[0]);
+    var n1 = pos.length / 3; pos.push(0, (fl[2] + fl[3]) / 2, fl[0]);
+    var caps = [];
+    for (var k = 0; k < N; k++) { caps.push(n0, (k + 1) % N, k); caps.push(n1, last + k, last + (k + 1) % N); }
+    /* make sure faces point outwards: test one roof triangle and one cap triangle */
+    function nrm(ix, o) {
+      var A = new THREE.Vector3(pos[ix[o] * 3], pos[ix[o] * 3 + 1], pos[ix[o] * 3 + 2]), B = new THREE.Vector3(pos[ix[o + 1] * 3], pos[ix[o + 1] * 3 + 1], pos[ix[o + 1] * 3 + 2]), C = new THREE.Vector3(pos[ix[o + 2] * 3], pos[ix[o + 2] * 3 + 1], pos[ix[o + 2] * 3 + 2]);
+      return B.sub(A).cross(C.sub(A));
+    }
+    function flip(ix) { for (var q = 0; q < ix.length; q += 3) { var t2 = ix[q + 1]; ix[q + 1] = ix[q + 2]; ix[q + 2] = t2; } }
+    var mid = Math.floor(sts.length / 2), probe = [mid * N + 6, (mid + 1) * N + 6, mid * N + 7];
+    if (nrm(probe, 0).y < 0) { flip(P); flip(Gl); }
+    if (nrm(caps, 0).z > 0) flip(caps);
+    P = P.concat(caps);
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(P.concat(Gl));
+    geo.addGroup(0, P.length, 0); geo.addGroup(P.length, Gl.length, 1);
+    geo.computeVertexNormals();
+    return geo;
+  }
+  function carGeos(suv) {
+    var key = suv ? 'suv' : 'sedan';
+    if (geoCache[key]) return geoCache[key];
+    var L = suv ? 9.2 : 8.8;
+    geoCache[key] = { L: L, W: 3.3, body: loftCar(CAR_ST[key]), lightY: suv ? 1.55 : 1.12, belt: suv ? 1.92 : 1.56, low: suv ? 0.86 : 0.74 };
+    return geoCache[key];
+  }
+  var wheelGeo = new THREE.CylinderGeometry(0.76, 0.76, 0.5, 28); wheelGeo.rotateZ(Math.PI / 2);
+  var rimGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.52, 20); rimGeo.rotateZ(Math.PI / 2);
+  var hubGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.56, 12); hubGeo.rotateZ(Math.PI / 2);
+  var spokeGeo = new THREE.BoxGeometry(0.54, 0.09, 0.84);
+  var archGeo = new THREE.CylinderGeometry(0.99, 0.99, 0.05, 28); archGeo.rotateZ(Math.PI / 2);
+  var archMat = new THREE.MeshStandardMaterial({ color: 0x0c0e10, roughness: 0.95 });
+  var trimMat = new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 0.5, metalness: 0.4 });
+  var plateMat = new THREE.MeshStandardMaterial({ color: 0xf2f3f0, roughness: 0.6 });
+  var lampGeo = new THREE.BoxGeometry(0.62, 0.15, 0.3), tailGeo = new THREE.BoxGeometry(0.72, 0.14, 0.3);
+  var grilleGeo = new THREE.BoxGeometry(0.86, 0.3, 0.14), intakeGeo = new THREE.BoxGeometry(1.7, 0.16, 0.14);
+  var plateGeo = new THREE.BoxGeometry(0.95, 0.24, 0.06), mirrorGeo = new THREE.BoxGeometry(0.34, 0.2, 0.38);
+  glassMat.color.set(0x0f151c); glassMat.metalness = 0.75; glassMat.roughness = 0.06; glassMat.envMap = ENV; glassMat.envMapIntensity = 1.3;
+  rimMat.envMap = ENV; rimMat.envMapIntensity = 1.0;
+
+  var vehicles = [], carPicks = [];
+  /* Work part = the damaged panel. Bumpers and outer panels dominate the mix. */
+  var PARTS = ['앞범퍼', '앞범퍼', '앞범퍼', '뒷범퍼', '뒷범퍼', '뒷범퍼', '앞휀더 LH', '앞휀더 RH', '앞도어 LH', '앞도어 RH', '뒷도어 LH', '뒷도어 RH', '쿼터패널 LH', '쿼터패널 RH', '본넷', '트렁크', '사이드실 RH'];
+  function isRearPart(p) { return /뒷범퍼|트렁크|쿼터/.test(p || ''); }
+  function partBox(part, G, suv) {
+    var L = G.L, W = G.W, sx = /LH/.test(part) ? -1 : 1, side = sx * (W / 2 + 0.2);
+    if (/앞범퍼/.test(part)) return [W + 0.45, 0.95, 0.8, 0, suv ? 1.1 : 0.95, -L / 2 + 0.2];
+    if (/뒷범퍼/.test(part)) return [W + 0.45, 0.95, 0.8, 0, suv ? 1.1 : 0.95, L / 2 - 0.2];
+    if (/본넷/.test(part)) return [W + 0.15, 0.25, 2.5, 0, suv ? 2.0 : 1.55, -L / 2 + 1.7];
+    if (/트렁크/.test(part)) return suv ? [W + 0.1, 1.2, 0.3, 0, 2.3, L / 2 + 0.05] : [W + 0.15, 0.25, 1.4, 0, 1.62, L / 2 - 0.8];
+    if (/휀더/.test(part)) return [0.3, 0.85, 2.1, side, suv ? 1.5 : 1.2, -L / 2 + 1.6];
+    if (/앞도어/.test(part)) return [0.3, 1.15, 2.3, side, suv ? 1.6 : 1.3, -0.4];
+    if (/뒷도어/.test(part)) return [0.3, 1.15, 2.0, side, suv ? 1.6 : 1.3, 1.75];
+    if (/쿼터/.test(part)) return [0.3, 0.95, 1.9, side, suv ? 1.6 : 1.3, L / 2 - 1.3];
+    return [0.35, 0.4, 5.0, side, 0.75, 0.2];
+  }
+  /* Panel colour by stage: damaged → putty/primer → fresh paint → done */
+  function setPartLook(v) {
+    var k = v.zone.kind, m = v.partMat;
+    v.partMesh.visible = !!v.part && k !== 'polish';
+    if (/^(line|bay|lift|jig|body)$/.test(k)) { m.color.set(0x9c3b34); m.opacity = 0.9; m.emissive.set(0x000000); }
+    else if (k === 'ir' || k === 'sand') { m.color.set(0xc9c0a3); m.opacity = 0.97; m.emissive.set(0x000000); }
+    else { m.color.set(v.paint[1]); m.opacity = 1; m.emissive.set(0x222222); }
+  }
+  function buildCar(v) {
+    var G = carGeos(v.suv), L = G.L;
+    var g = new THREE.Group();
+    var paint = new THREE.MeshPhysicalMaterial({ color: v.paint[1], metalness: 0.5, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.2, envMap: ENV, envMapIntensity: 0.32 });
+    v.paintMat = paint;
+    var body = new THREE.Mesh(G.body, [paint, glassMat]); body.castShadow = true; body.receiveShadow = true;
+    body.userData.veh = v; carPicks.push(body);
+    g.add(body);
+    function part(geo, mat, x, y, z, shadow) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.raycast = function () {}; if (shadow) m.castShadow = true; g.add(m); return m; }
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (p) {
+      var wx = p[0] * 1.47, wz = p[1] * (L / 2 - 1.6);
+      part(archGeo, archMat, p[0] * 1.7, 0.78, wz);
+      part(wheelGeo, tireMat, wx, 0.76, wz, true);
+      part(rimGeo, rimMat, wx, 0.76, wz);
+      for (var k = 0; k < 5; k++) { var sp = part(spokeGeo, trimMat, wx + p[0] * 0.012, 0.76, wz); sp.rotation.x = k * Math.PI / 5; }
+      part(hubGeo, rimMat, wx, 0.76, wz);
+    });
+    [-1, 1].forEach(function (s) {
+      part(lampGeo, headMat, s * 0.84, G.lightY, -L / 2 + 0.1);
+      part(tailGeo, tailMat, s * 0.84, G.lightY + 0.13, L / 2 - 0.1);
+      part(mirrorGeo, paint, s * 1.8, G.belt + 0.12, -1.75, true);
+    });
+    part(grilleGeo, trimMat, 0, G.lightY - 0.03, -L / 2 + 0.03);
+    part(intakeGeo, trimMat, 0, G.low, -L / 2 + 0.1);
+    part(plateGeo, plateMat, 0, G.low + 0.02, L / 2 - 0.02);
+    var pb = partBox(v.part, G, v.suv);
+    v.partMat = new THREE.MeshStandardMaterial({ color: 0x9c3b34, roughness: 0.55, transparent: true, opacity: 0.9 });
+    v.partMesh = new THREE.Mesh(new THREE.BoxGeometry(pb[0], pb[1], pb[2]), v.partMat);
+    v.partMesh.position.set(pb[3], pb[4], pb[5]); v.partMesh.raycast = function () {};
+    g.add(v.partMesh);
+    var lab = makeLabel(v.plate, 7.5, { mono: true, stripe: '#888888', sub: v.worker || '작업자 미지정' });
+    lab.position.y = v.suv ? 6.3 : 5.7; g.add(lab);
+    if (v.sc && v.sc !== 1) g.scale.setScalar(v.sc);
+    v.group = g; v.label = lab;
+    scene.add(g);
+  }
+  function refreshLabel(v) {
+    drawLabel(v.label.userData.canvas, v.plate, css(KIND[v.zone.kind].t), true, v.zone.id + ' · ' + (v.worker || '작업자 미지정') + (v.part ? ' · ' + v.part : ''));
+    v.label.userData.tex.needsUpdate = true;
+    setPartLook(v);
+    /* neighbours in a shared booth: raise every other tag so they don't cover each other */
+    v.label.position.y = (v.suv ? 6.3 : 5.7) + ((v.slot || 0) % 2 ? 2.1 : 0);
+  }
+
+  var selRing = new THREE.Mesh(new THREE.RingGeometry(5.4, 5.9, 48), tmat('--accent', { side: THREE.DoubleSide }, THREE.MeshBasicMaterial));
+  selRing.rotation.x = -Math.PI / 2; selRing.visible = false; selRing.raycast = function () {}; scene.add(selRing);
+
+  /* ---------- slots & routing ---------- */
+  function slotOf(v) { return v.zone ? v.zone.slots[v.slot] : null; }
+  function usedCount(z) { return z.slots.filter(function (s) { return s.v; }).length; }
+  /* First free slot of each zone (inner slots fill before the half-in slot). */
+  function freeSlots(kind) {
+    var out = [];
+    zones.forEach(function (z) {
+      if (kind && z.kind !== kind) return;
+      for (var i = 0; i < z.slots.length; i++) if (!z.slots[i].v) { out.push({ z: z, i: i }); return; }
+    });
+    return out;
+  }
+  /* Tail-in for rear damage in sanding rooms, so the damaged end sits under the curtain. */
+  function flipFor(v, z) { return z.kind === 'sand' && isRearPart(v.part); }
+  function parkedYaw(z, flip) {
+    var y = z.yaw != null ? z.yaw : (z.door === 'top' ? Math.PI : 0);
+    return flip ? y + Math.PI : y;
+  }
+  var AISLE = { A: Z(237), B: Z(682) }, CONN_X = X(1150), SPEED = 14;
+  function route(v, from, fs, to, ts) {
+    var a = AISLE[from.aisle], b = AISLE[to.aisle], pts = [];
+    if (from.kind === 'line') {
+      pts.push({ x: fs.x - 5, z: fs.z });
+      pts.push({ x: fs.x - 9, z: a });
+    } else {
+      pts.push({ x: fs.x, z: a, rev: !v.flip });
+    }
+    if (from.aisle !== to.aisle) { pts.push({ x: CONN_X, z: a }); pts.push({ x: CONN_X, z: b }); }
+    if (to.kind === 'line') {
+      pts.push({ x: ts.x + 11, z: b });
+      pts.push({ x: ts.x + 4, z: ts.z });
+    } else {
+      pts.push({ x: ts.x, z: b });
+    }
+    pts.push({ x: ts.x, z: ts.z, park: true, rev: flipFor(v, to) });
+    return pts;
+  }
+  function moveVehicle(v, z, i, instant) {
+    var from = v.zone, fs = slotOf(v);
+    if (fs && fs.v === v) fs.v = null;
+    v.zone = z; v.slot = i; z.slots[i].v = v; v.since = Date.now();
+    var ts = z.slots[i];
+    if (instant || !from || reduce) {
+      if (v.parked && v.parked !== z) v.parked.liftTarget = 0;
+      v.path = []; v.pos.set(ts.x, 0, ts.z); v.flip = flipFor(v, z); v.yaw = parkedYaw(z, v.flip); v.parked = z;
+      z.liftTarget = z.liftH; if (instant || !from) z.liftY = z.liftH;
+    } else {
+      v.path = route(v, from, fs, z, ts);
+    }
+    refreshLabel(v);
+  }
+  function angLerp(a, b, t) { var d = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return a + d * t; }
+  function stepVehicle(v, dt) {
+    if (v.path.length) {
+      if (v.parked) {
+        v.parked.liftTarget = 0;
+        if (v.parked.liftY > 0.02) return;
+        v.parked = null;
+      }
+      var p = v.path[0], dx = p.x - v.pos.x, dz = p.z - v.pos.z, d = Math.hypot(dx, dz), mv = SPEED * dt;
+      if (d > 0.01) {
+        var want = p.rev ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
+        v.yaw = angLerp(v.yaw, want, Math.min(1, dt * 7));
+      }
+      if (d <= mv) {
+        v.pos.x = p.x; v.pos.z = p.z; v.path.shift();
+        if (p.park) { v.parked = v.zone; v.zone.liftTarget = v.zone.liftH; v.flip = flipFor(v, v.zone); v.yaw = parkedYaw(v.zone, v.flip); }
+      } else { v.pos.x += dx / d * mv; v.pos.z += dz / d * mv; }
+    }
+    var y = 0.08 + (v.parked ? v.parked.liftY : 0);
+    v.group.position.set(v.pos.x, y, v.pos.z);
+    v.group.rotation.y = v.yaw;
+  }
+
+  /* ---------- data (example) + public hook ---------- */
+  var MODELS = ['520i', '530e', 'X5 xDrive40i', 'X3 20d', '320i', 'i4 eDrive40', 'X7 xDrive40d', '740i', 'iX xDrive50', 'X1 sDrive18d', 'M340i', 'X6 xDrive30d', '530i', 'i5 eDrive40'];
+  var WORKS = ['판금+도장', '도장', '판금', '도장+광택', '부분 도장'];
+  var PLATES = ['12가 5342', '34나 7812', '56다 1029', '78라 4455', '23마 9087', '45바 6631', '67사 2210', '89아 3374', '31자 5598', '52차 8841', '74카 1126', '96타 7703', '18파 2045', '27하 6390', '63거 1857', '85너 4412', '41더 7724', '29러 3068', '15버 6203', '37서 4180', '58어 9921', '82저 3347'];
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function isSuv(model) { return /^(X|iX)|Countryman/i.test(String(model || '')); }
+  /* BMW/MINI paint codes seen in IWS car stock → approximate colour. Unknown codes fall back to silver. */
+  var PAINT_CODES = {
+    '300': ['알파인 화이트', 0xe6e9eb], '475': ['블랙 사파이어', 0x15181c], '416': ['카본 블랙', 0x171c27], '668': ['제트 블랙', 0x0e0f11],
+    'A96': ['미네랄 화이트', 0xd9dad5], 'A90': ['소피스토 그레이', 0x4b4e52], 'B39': ['미네랄 그레이', 0x5b6065], 'A52': ['스페이스 그레이', 0x6c7278],
+    'A83': ['글레이셔 실버', 0xb4bac0], 'C4P': ['브루클린 그레이', 0x8b9196], 'C4W': ['스카이스크래퍼 그레이', 0x969ca1], 'C3E': ['버니나 그레이', 0x5e6062],
+    'C27': ['아틱 그레이', 0x7a8187], 'C1M': ['파이토닉 블루', 0x243f68], 'C10': ['지중해 블루', 0x1d3a66], 'C2Y': ['블루스톤', 0x4d5b68], '851': ['칠리 레드', 0xb5202a]
+  };
+  function paintOf(code) { var p = PAINT_CODES[String(code || '').toUpperCase()]; return p ? [p[0] + ' (' + code + ')', p[1]] : [code && code !== 'NA' ? '코드 ' + code : '', 0x9aa2aa]; }
+  function scaleOf(model) { var m = String(model || ''); return /MINI|^1\d\d|^2\d\d|Z4/.test(m) ? 0.88 : /^(7\d\d|i7|X7|XM)/.test(m) ? 1.05 : 1; }
+  /* Rebuild the 3D car when IWS tells us its real model or colour */
+  function restyle(v, r) {
+    v.model = r.model || v.model; v.colorCode = r.colorCode || v.colorCode || '';
+    v.suv = isSuv(v.model); v.paint = paintOf(v.colorCode); v.sc = scaleOf(v.model);
+    clearFx(v); scene.remove(v.group); carPicks = carPicks.filter(function (b) { return b.userData.veh !== v; });
+    try { v.paintMat.dispose(); v.partMat.dispose(); v.label.material.map.dispose(); v.label.material.dispose(); } catch (e) {}
+    var shown = v.label.visible;
+    buildCar(v); v.label.visible = shown; v.fxText = null;
+    if (v.zone) refreshLabel(v);
+  }
+  /* Example technicians: sheet-metal team vs paint team */
+  var WORKERS = { panel: ['김민수', '이준호', '박성진', '최영훈'], paint: ['정우석', '강태현', '조현석', '윤재민', '임도현'] };
+  function teamOf(kind) { return /^(line|bay|lift|jig|body)$/.test(kind) ? 'panel' : 'paint'; }
+  function newVehicle(o) {
+    if (LIVE) {
+      var lv = {
+        plate: o.plate, model: o.model || '', colorCode: o.colorCode || '', worker: o.worker || '', part: o.part || null, suv: isSuv(o.model), sc: scaleOf(o.model),
+        paint: paintOf(o.colorCode), work: o.work || '', inAt: o.inAt ? new Date(o.inAt).getTime() : Date.now(),
+        pos: new THREE.Vector3(), yaw: 0, flip: false, path: [], zone: null, slot: 0, parked: null, since: Date.now()
+      };
+      buildCar(lv); vehicles.push(lv); return lv;
+    }
+    var model = o.model || pick(MODELS);
+    var v = {
+      plate: o.plate, model: model, worker: o.worker || '', part: o.part || pick(PARTS), suv: isSuv(model),
+      paint: o.paintName ? [o.paintName, 0x9aa0a6] : pick(PAINTS),
+      work: o.work || pick(WORKS), inAt: o.inAt ? new Date(o.inAt).getTime() : Date.now() - (60 + Math.random() * 600) * 60000,
+      pos: new THREE.Vector3(), yaw: 0, flip: false, path: [], zone: null, slot: 0, parked: null, since: Date.now()
+    };
+    buildCar(v); vehicles.push(v); return v;
+  }
+  function firstFree(z) { for (var i = 0; i < z.slots.length; i++) if (!z.slots[i].v) return i; return -1; }
+
+  window.FieldMap = {
+    zones: function () { return zones.map(function (z) { return { id: z.id, name: z.name, kind: z.kind, capacity: z.slots.length }; }); },
+    setDemo: function (on) { setDemo(on); },
+    /* mergeSanding('P06', true) opens P06 and P05 into one room */
+    mergeSanding: function (code, on) { var pr = pairOf(zoneById[code]); if (!pr) return false; var ok = setMerged(pr[0], pr[1], !!on); renderPanel(); return ok; },
+    /* list: [{ plate, zone: 'B03' | 'P09' | 'L2' ..., worker?, part?, model?, work?, inAt? }] — full current snapshot.
+       zone uses the bay codes from the bay-management screen. */
+    update: function (list, st) {
+      setDemo(false);
+      lastList = list || [];
+      if (st) lastState = { manual: Object.assign({}, st.manual || {}), merged: Object.assign({}, st.merged || {}) };
+      if (lastState) {
+        /* sanding-room merges follow the shared sheet */
+        SAND_PAIRS.forEach(function (p) {
+          var a = zoneById[p[0]], b = zoneById[p[1]], want = !!lastState.merged[p[0]];
+          if (!!a.mergedWith !== want) setMerged(a, b, want);
+        });
+      }
+      var manual = lastState ? lastState.manual : loadJSON('iws3d.manual', {}), still = {};
+      var seen = {}, ua = [];
+      lastList.forEach(function (r) {
+        still[r.plate] = true;
+        var code = r.zone || manual[r.plate] || null;
+        var src = r.zone ? (r.source || 'iws') : (manual[r.plate] ? 'manual' : null);
+        var z = code ? zoneById[code] : null;
+        if (z && z.mergedInto) z = z.mergedInto;
+        if (!z) { ua.push(r); return; }
+        var v = vehicles.filter(function (x) { return x.plate === r.plate; })[0];
+        if (v) {
+          if (LIVE && ((r.colorCode && r.colorCode !== v.colorCode) || (r.model && r.model !== v.model))) restyle(v, r);
+          if (r.model) v.model = r.model; if (r.work) v.work = r.work; if (r.part) v.part = r.part;
+          if (r.worker != null) v.worker = r.worker;
+        }
+        if (v && v.zone === z) { seen[r.plate] = true; v.source = src; v.workers = r.workers; v.roId = r.roId; refreshLabel(v); return; }
+        var i = firstFree(z);
+        if (i < 0) { r.full = z.id; ua.push(r); return; }
+        seen[r.plate] = true;
+        if (!v) { v = newVehicle(r); moveVehicle(v, z, i, true); }
+        else moveVehicle(v, z, i, false);
+        v.source = src; v.workers = r.workers; v.roId = r.roId;
+        if (r.since) v.since = new Date(r.since).getTime();
+      });
+      if (LIVE && !lastState) { Object.keys(manual).forEach(function (k) { if (!still[k]) delete manual[k]; }); saveJSON('iws3d.manual', manual); }
+      vehicles = vehicles.filter(function (v) {
+        if (seen[v.plate]) return true;
+        var s = slotOf(v); if (s && s.v === v) s.v = null;
+        if (v.parked) v.parked.liftTarget = 0;
+        scene.remove(v.group); carPicks = carPicks.filter(function (b) { return b.userData.veh !== v; });
+        try {
+          if (v.paintMat) v.paintMat.dispose(); if (v.partMat) v.partMat.dispose();
+          if (v.label) { v.label.material.map.dispose(); v.label.material.dispose(); }
+          if (v.fx) v.fx.traverse(function (o) { if (o.isMesh) { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); } });
+        } catch (e) {}
+        return false;
+      });
+      if (selected && selected.plate && !seen[selected.plate]) selected = null;
+      unassigned = ua;
+      renderPanel(); renderUnassigned(); renderActions(); renderWaiting(); syncWork();
+    },
+    setWaiting: function (list, live) { waiting = list || []; waitLive = !!live; renderWaiting(); syncWork(); },
+    /* Put a vehicle on a bay by hand (code) or clear it (null). Stored in this browser. */
+    assign: function (plate, code) {
+      var s = sharedStore();
+      if (s && lastState) {
+        if (code) lastState.manual[plate] = code; else delete lastState.manual[plate];
+        window.FieldMap.update(lastList);
+        s.assign(plate, code).then(function (st) { window.FieldMap.update(lastList, st); },
+          function () { window.FieldMap.setStatus('구글시트 저장 실패 · 잠시 뒤 다시 지정해 주세요'); });
+        return;
+      }
+      var manual = loadJSON('iws3d.manual', {});
+      if (code) manual[plate] = code; else delete manual[plate];
+      saveJSON('iws3d.manual', manual);
+      window.FieldMap.update(lastList);
+    },
+    /* bad = the data on screen may be out of date (IWS error / login expired) */
+    setStatus: function (text, bad) {
+      var e = document.getElementById('live'); e.hidden = !text; e.textContent = text || ''; e.classList.toggle('bad', !!bad);
+      var b = document.getElementById('stale'); b.hidden = !bad; b.textContent = bad ? text : '';
+    },
+    ready: false
+  };
+  var lastList = [], unassigned = [], lastState = null;
+  var waiting = [], waitLive = false;
+  function renderWaiting() {
+    var box = document.getElementById('wait'); if (!box) return;
+    var on = {};
+    vehicles.forEach(function (v) { on[String(v.plate).replace(/\s+/g, '')] = true; });
+    lastList.forEach(function (r) { on[String(r.plate).replace(/\s+/g, '')] = true; });
+    var rest = waiting.filter(function (w) { return !on[String(w.plate).replace(/\s+/g, '')]; });
+    document.getElementById('wait-title').textContent = '작업대기목록 (' + rest.length + ')';
+    document.getElementById('wait-note').textContent = '26년 사고 입고리스트 10월 입고분 중 작업완료 전 차량 · 현장맵에 올라온 차량은 제외 · ' + (waitLive ? '시트 실시간' : '11/3 기준 고정 목록');
+    box.textContent = '';
+    if (!rest.length) { box.appendChild(el('p', 'note', '대기 중인 차량이 없습니다.')); return; }
+    rest.forEach(function (w) {
+      var row = el('div', 'wt'), h = el('div', 'h');
+      h.appendChild(el('span', 'plate', w.plate));
+      h.appendChild(el('span', 'd', (w.date || '') + (w.ro ? ' · ' + w.ro : '')));
+      row.appendChild(h);
+      if (w.work) row.appendChild(el('div', 'w', w.work));
+      box.appendChild(row);
+    });
+  }
+
+  function sharedStore() { if (window.__iws3dStore) return window.__iws3dStore; try { return (window.parent !== window && window.parent.__iws3dStore) || null; } catch (e) { return null; } }
+
+  /* Zones that still have room, for the assign dropdowns */
+  function zoneOptions(sel, current) {
+    var o = el('option', null, '베이 선택'); o.value = ''; sel.appendChild(o);
+    zones.forEach(function (z) {
+      if (z.mergedInto) return;
+      var free = z.slots.filter(function (s) { return !s.v; }).length;
+      if (!free && z.id !== current) return;
+      var op = el('option', null, z.id + ' · ' + KIND[z.kind].name + (z.slots.length > 1 ? ' (빈자리 ' + free + ')' : ''));
+      op.value = z.id; if (z.id === current) op.selected = true;
+      sel.appendChild(op);
+    });
+  }
+  function renderUnassigned() {
+    var sec = document.getElementById('ua-sec'), box2 = document.getElementById('ua');
+    sec.hidden = !LIVE; if (!LIVE) return;
+    document.getElementById('ua-title').textContent = '베이 미지정 차량 (' + unassigned.length + ')';
+    box2.textContent = '';
+    if (!unassigned.length) { box2.appendChild(el('p', 'note', 'IWS 4F 차량이 모두 베이에 있습니다.')); return; }
+    unassigned.forEach(function (r) {
+      var row = el('div', 'ua-row');
+      row.appendChild(el('span', 'plate', r.plate));
+      var sel = el('select'); sel.setAttribute('aria-label', r.plate + ' 베이 지정'); zoneOptions(sel, null);
+      sel.addEventListener('change', function () { if (sel.value) window.FieldMap.assign(r.plate, sel.value); });
+      row.appendChild(sel);
+      row.appendChild(el('span', 'who', (r.workers && r.workers.length ? r.workers.join(', ') : '작업자 없음') + (r.roId ? ' · ' + r.roId : '') + (r.full ? ' · ' + r.full + ' 자리 부족' : '')));
+      box2.appendChild(row);
+    });
+  }
+
+  var NEXT = { line: ['bay', 'lift', 'jig'], bay: ['ir', 'sand'], lift: ['ir'], jig: ['ir', 'lift'], ir: ['sand'], sand: ['spray'], spray: ['polish'], polish: ['line'], body: ['bay', 'jig'] };
+  var demoTimer = null;
+  function demoStep() {
+    var order = vehicles.filter(function (v) { return !v.path.length; }).sort(function () { return Math.random() - 0.5; });
+    for (var i = 0; i < order.length; i++) {
+      var v = order[i], kinds = NEXT[v.zone.kind].slice().sort(function () { return Math.random() - 0.5; });
+      for (var j = 0; j < kinds.length; j++) {
+        var free = freeSlots(kinds[j]);
+        if (free.length) {
+          if (kinds[j] === 'line') { v.work = pick(WORKS); v.inAt = Date.now(); }
+          if (teamOf(kinds[j]) !== teamOf(v.zone.kind) || kinds[j] === 'line') v.worker = pick(WORKERS[teamOf(kinds[j])]);
+          var f = pick(free);
+          moveVehicle(v, f.z, f.i, false); renderPanel(); return;
+        }
+      }
+    }
+  }
+  function setDemo(on) {
+    clearInterval(demoTimer); demoTimer = null;
+    if (on) demoTimer = setInterval(demoStep, 3000);
+    document.getElementById('b-demo').setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  /* ---------- panel ---------- */
+  var kindsEl = document.getElementById('kinds'), vehsEl = document.getElementById('vehs'), detailEl = document.getElementById('detail'), qEl = document.getElementById('q');
+  var selected = null; /* a vehicle or a zone */
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function fmtDur(ms) { var m = Math.max(0, Math.floor(ms / 60000)); return m < 60 ? m + '분' : Math.floor(m / 60) + '시간 ' + (m % 60) + '분'; }
+  function fmtShort(ms) { var m = Math.max(0, Math.floor(ms / 60000)); return m < 60 ? m + '분' : (m / 60).toFixed(1) + 'h'; }
+  function fmtTime(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function kv(k, v) { var r = el('div', 'kv'); r.appendChild(el('span', null, k)); r.appendChild(el('span', null, v)); return r; }
+
+  function renderKinds() {
+    kindsEl.textContent = '';
+    KINDS.forEach(function (K) {
+      var all = zones.filter(function (z) { return z.kind === K.k; });
+      var cap = 0, used = 0;
+      all.forEach(function (z) { cap += z.slots.length; used += usedCount(z); });
+      var row = el('div', 'kind');
+      var chip = el('span', 'chip'); chip.style.background = 'var(' + K.t + ')';
+      var bar = el('span', 'bar'); var fill = el('i'); fill.style.width = (cap ? used / cap * 100 : 0) + '%'; fill.style.background = 'var(' + K.t + ')'; bar.appendChild(fill);
+      row.appendChild(chip); row.appendChild(el('span', null, K.name)); row.appendChild(bar); row.appendChild(el('b', null, used + '/' + cap));
+      kindsEl.appendChild(row);
+    });
+  }
+  function renderList() {
+    var q = qEl.value.replace(/\s/g, '');
+    vehsEl.textContent = '';
+    vehicles.filter(function (v) { return !q || (v.plate + v.worker).replace(/\s/g, '').indexOf(q) >= 0; })
+      .sort(function (a, b) { return KINDS.indexOf(KIND[a.zone.kind]) - KINDS.indexOf(KIND[b.zone.kind]) || (a.plate < b.plate ? -1 : 1); })
+      .forEach(function (v) {
+        var b = el('button', 'veh' + (selected === v ? ' on' : '')); b.type = 'button';
+        var dot = el('span', 'dot'); dot.style.background = 'var(' + KIND[v.zone.kind].t + ')';
+        b.appendChild(dot); b.appendChild(el('span', 'plate', v.plate));
+        b.appendChild(el('span', 'wk', v.worker || '-'));
+        b.appendChild(el('span', 'where', v.path.length ? '→ ' + v.zone.name : v.zone.name));
+        b.appendChild(el('span', 'el', fmtShort(Date.now() - v.since)));
+        b.addEventListener('click', function () { select(v, true); });
+        vehsEl.appendChild(b);
+      });
+    if (!vehsEl.children.length) vehsEl.appendChild(el('p', 'note', '일치하는 차량이 없습니다.'));
+  }
+  function renderDetail() {
+    detailEl.textContent = '';
+    if (!selected) { detailEl.appendChild(el('p', 'note', '지도에서 차량이나 구역을 클릭하세요.')); return; }
+    if (selected.plate) {
+      var v = selected;
+      detailEl.appendChild(el('div', 'nm', v.plate));
+      detailEl.appendChild(kv('작업자', (v.workers && v.workers.length ? v.workers.join(', ') : v.worker) || '미지정'));
+      if (v.roId) detailEl.appendChild(kv('RO', v.roId));
+      if (LIVE) detailEl.appendChild(kv('위치 출처', v.source === 'iws' ? 'IWS 베이 배정' : v.source === 'camera' ? 'IWS 카메라 입차' : '맵에서 직접 지정'));
+      if (v.part) detailEl.appendChild(kv('작업부위', v.part));
+      if (v.work) detailEl.appendChild(kv('작업', v.work));
+      if (v.model) detailEl.appendChild(kv('모델', v.model));
+      if (v.paint[0]) detailEl.appendChild(kv('색상', v.paint[0]));
+      detailEl.appendChild(kv('위치', (v.path.length ? '이동 중 → ' : '') + v.zone.name + ' · 4F-' + v.zone.area));
+      detailEl.appendChild(kv('현 위치', fmtDur(Date.now() - v.since)));
+      detailEl.appendChild(kv('입고', fmtTime(v.inAt) + ' (' + fmtDur(Date.now() - v.inAt) + ')'));
+    } else {
+      var z = selected;
+      detailEl.appendChild(el('div', 'nm kr', z.name));
+      detailEl.appendChild(kv('구분', KIND[z.kind].name + ' · 4F-' + z.area));
+      detailEl.appendChild(kv('크기', (z.w * M_PER_UNIT).toFixed(1) + ' × ' + (z.d * M_PER_UNIT).toFixed(1) + ' m (도면 환산)'));
+      if (z.liftH) detailEl.appendChild(kv('리프트', z.liftY > 0.2 ? '상승' : '하강'));
+      detailEl.appendChild(kv('수용', usedCount(z) + ' / ' + z.slots.length + '대'));
+      z.slots.forEach(function (s, i) {
+        var label = z.slots.length > 1 ? (s.half ? '입구(부분)' : (i + 1) + '번 자리') : '차량';
+        detailEl.appendChild(kv(label, s.v ? s.v.plate + ' · ' + (s.v.worker || '미지정') + ' · ' + s.v.part + ' · ' + fmtShort(Date.now() - s.v.since) : '비어 있음'));
+      });
+    }
+  }
+  var areasEl = document.getElementById('areas');
+  function renderAreas() {
+    areasEl.textContent = '';
+    ['W1', 'W2', 'W3'].forEach(function (id) {
+      var cap = 0, used = 0;
+      zones.forEach(function (z) { if (z.area === id) { cap += z.slots.length; used += usedCount(z); } });
+      var row = el('div', 'kind');
+      var chip = el('span', 'chip'); chip.style.background = 'var(--area)';
+      var bar = el('span', 'bar'); var fill = el('i'); fill.style.width = (cap ? used / cap * 100 : 0) + '%'; fill.style.background = 'var(--area)'; bar.appendChild(fill);
+      row.appendChild(chip); row.appendChild(el('span', null, '4F-' + id)); row.appendChild(bar); row.appendChild(el('b', null, used + '/' + cap));
+      areasEl.appendChild(row);
+    });
+  }
+  function renderPanel() { renderAreas(); renderKinds(); renderList(); renderDetail(); }
+
+  var goal = null;
+  function select(s, focus) {
+    selected = s;
+    zones.forEach(function (q) { q.edgeMat.color.set(css(KIND[q.kind].t)); });
+    if (s && !s.plate) s.edgeMat.color.set(css('--fg'));
+    if (s && focus) {
+      var p = s.plate ? s.pos : new THREE.Vector3(s.cx, 0, s.cz);
+      var off = camera.position.clone().sub(controls.target);
+      if (off.length() > 70) off.setLength(70);
+      goal = { target: new THREE.Vector3(p.x, 0, p.z), pos: new THREE.Vector3(p.x, 0, p.z).add(off) };
+    }
+    renderPanel(); renderActions();
+  }
+  qEl.addEventListener('input', renderList);
+
+  /* Merge / split control for sanding rooms (kept outside the detail box so it isn't rebuilt mid-click) */
+  var actEl = document.getElementById('zoneActions');
+  function renderActions(msg) {
+    actEl.textContent = '';
+    var z = selected;
+    if (LIVE && z && z.plate) {
+      var v = z;
+      if (v.source === 'iws' || v.source === 'camera') { actEl.appendChild(el('p', 'note', 'IWS에 기록된 위치입니다. 위치를 바꾸려면 IWS에서 바꿔 주세요.')); return; }
+      var row = el('div', 'row-actions');
+      var sel = el('select'); sel.setAttribute('aria-label', v.plate + ' 위치 변경'); zoneOptions(sel, v.zone.id);
+      var mv = el('button', null, '이 위치로 이동'); mv.type = 'button';
+      mv.addEventListener('click', function () { if (sel.value && sel.value !== v.zone.id) window.FieldMap.assign(v.plate, sel.value); });
+      var clr = el('button', null, '지정 해제'); clr.type = 'button';
+      clr.addEventListener('click', function () { window.FieldMap.assign(v.plate, null); });
+      row.appendChild(sel); row.appendChild(mv); row.appendChild(clr);
+      actEl.appendChild(row);
+      actEl.appendChild(el('p', 'note', sharedStore() ? '맵에서 직접 지정한 위치입니다. 구글시트에 저장되어 다른 PC에도 보입니다.' : '맵에서 직접 지정한 위치입니다. 이 PC의 크롬에만 저장됩니다.'));
+      return;
+    }
+    if (!z || z.plate || z.kind !== 'sand') return;
+    var pr = pairOf(z); if (!pr) return;
+    var a = pr[0], b = pr[1], on = !!a.mergedWith;
+    var btn = el('button', null, on ? a.code + '·' + b.code + ' 묶음 풀기' : a.code + '·' + b.code + ' 두 칸 묶기');
+    btn.type = 'button';
+    btn.addEventListener('click', function () {
+      var ok = setMerged(a, b, !on);
+      if (ok) {
+        var mg = {}; SAND_PAIRS.forEach(function (p) { if (zoneById[p[0]].mergedWith) mg[p[0]] = true; }); saveJSON('iws3d.merged', mg);
+        var ss = sharedStore();
+        if (ss && lastState) {
+          lastState.merged = mg;
+          ss.merge(a.code, !!a.mergedWith).then(function (st) { window.FieldMap.update(lastList, st); },
+            function () { window.FieldMap.setStatus('구글시트 저장 실패 · 묶음 상태가 공유되지 않았습니다'); });
+        }
+      }
+      selected = a; select(a, false);
+      if (!ok) renderActions('차량이 4대 이하일 때 풀 수 있습니다. 먼저 한 대를 빼 주세요.');
+    });
+    actEl.appendChild(btn);
+    actEl.appendChild(el('p', 'note', msg || (on ? '지금은 한 공간입니다. 안쪽 3대 + 입구 2대까지 들어갑니다.' : '묶으면 칸막이가 없어지고 안쪽 3대 + 입구 2대까지 들어갑니다.')));
+  }
+
+  /* ---------- camera ---------- */
+  var CENTER = new THREE.Vector3(X(720), 0, Z(350));
+  var VIEWS = {
+    iso: new THREE.Vector3(X(700), 68, Z(350) + 76),
+    top: new THREE.Vector3(X(720), 118, Z(350) + 0.01),
+    low: new THREE.Vector3(X(330), 7, Z(237))
+  };
+  function setView(mode) {
+    ['iso', 'top', 'low'].forEach(function (m) { document.getElementById('b-' + m).setAttribute('aria-pressed', m === mode); });
+    goal = { pos: VIEWS[mode].clone(), target: mode === 'low' ? new THREE.Vector3(X(900), 3, Z(237)) : CENTER.clone() };
+  }
+  camera.position.copy(VIEWS.iso); controls.target.copy(CENTER);
+  sun.target.position.copy(CENTER);
+
+  /* ---------- picking ---------- */
+  var ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), down = null;
+  renderer.domElement.addEventListener('pointerdown', function (e) { down = [e.clientX, e.clientY]; goal = null; });
+  renderer.domElement.addEventListener('pointerup', function (e) {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    var r = renderer.domElement.getBoundingClientRect();
+    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(mouse, camera);
+    var hit = ray.intersectObjects(carPicks.concat(pickables), false)[0];
+    if (!hit) return select(null);
+    var hz = hit.object.userData.zone;
+    select(hit.object.userData.veh || (hz && hz.mergedInto) || hz, false);
+  });
+
+  /* ---------- 작업내용 말풍선 + 부위별 작업 애니메이션 ---------- */
+  var DEPT = { remove: ['정비', '#2f6fb5', 0x2f6fb5], panel: ['판금', '#b08a3e', 0xb08a3e], sand: ['샌딩', '#0e9f8e', 0x0e9f8e], paint: ['도장', '#e08a00', 0xe08a00], finish: ['광택·조립', '#c2418f', 0xc2418f] };
+  function phaseOf(k) { return k === 'sand' ? 'sand' : k === 'spray' ? 'paint' : k === 'polish' ? 'finish' : (k === 'line' || k === 'bay' || k === 'body') ? 'panel' : 'remove'; }
+  function workOf(plate) {
+    var p = String(plate).replace(/\s+/g, '');
+    for (var i = 0; i < waiting.length; i++) if (String(waiting[i].plate).replace(/\s+/g, '') === p) return waiting[i];
+    return null;
+  }
+  var PAINT_PARTS = { '앞범퍼': 1, '뒷범퍼': 1, '본넷': 1, '트렁크': 1, '앞휀더': 1, '앞도어': 1, '뒷도어': 1, '쿼터': 1 };
+  function detectParts(seg) {
+    var s = seg.replace(/\s+/g, ''), out = [];
+    var side = /좌|LH/.test(s) ? 'LH' : (/우|RH/.test(s) ? 'RH' : null);
+    function add(k, sided) { out.push({ k: k, side: sided ? (side || 'LH') : null }); }
+    if (/전범퍼|앞범퍼|전면범퍼/.test(s)) add('앞범퍼');
+    else if (/후범퍼|뒷범퍼|후면범퍼|디퓨/.test(s)) add('뒷범퍼');
+    if (/본네?트|후드/.test(s)) add('본넷');
+    if (/트렁크|테일게이트/.test(s)) add('트렁크');
+    if (/휀[더다]/.test(s)) add(/후.{0,2}휀|쿼터/.test(s) ? '쿼터' : '앞휀더', true);
+    if (/도어/.test(s)) add(/후.{0,2}도어|뒷도어/.test(s) ? '뒷도어' : '앞도어', true);
+    if (/테일램프|테일라이트|후.{0,2}(램프|라이트)/.test(s)) add('테일램프', true);
+    else if (/헤드램프|헤드라이트|라이트|램프/.test(s)) add('헤드램프', true);
+    if (/미러/.test(s)) add('미러', true);
+    if (/휠/.test(s.replace(/휠아치|휠하우스|휠얼라|휠얼라이/g, ''))) {
+      if (/전후/.test(s)) { add('앞휠', true); add('뒷휠', true); } else add(/후/.test(s) ? '뒷휠' : '앞휠', true);
+    }
+    if (/전면유리|윈드/.test(s)) add('전면유리');
+    return out;
+  }
+  function actionOf(seg) {
+    var s = seg.replace(/\s+/g, '');
+    if (/교환/.test(s)) return '교환';
+    if (/탈장착|탈\/장착|탈착/.test(s)) return '탈장착';
+    if (/보수|판금|수리|도색|도장/.test(s)) return '보수';
+    return null;
+  }
+  function parseWork(text) {
+    var segs = String(text || '').replace(/전\s*\/\s*후/g, '전후').split(/[,\/·\n;]+|\s-\s|->/), list = [];
+    segs.forEach(function (sg) {
+      var ps = detectParts(sg), ac = actionOf(sg);
+      ps.forEach(function (p) { p.action = ac; list.push(p); });
+    });
+    for (var i = list.length - 1, nxt = null; i >= 0; i--) { if (list[i].action) nxt = list[i].action; else list[i].action = nxt; }
+    var seen = {}, out = [];
+    list.forEach(function (p) {
+      p.action = p.action || '점검'; p.paint = !!PAINT_PARTS[p.k];
+      var key = p.k + (p.side || '');
+      if (seen[key] || out.length >= 6) return; seen[key] = 1; out.push(p);
+    });
+    return out;
+  }
+  /* 부위·작업종류·차량이 있는 구역(부서)에 따른 현재 단계 → [단계 이름, 부서] */
+  function stepOf(p, ph) {
+    var a = p.action;
+    if (p.paint) {
+      if (a === '교환') return { panel: ['탈거', 'remove'], remove: ['탈거', 'remove'], sand: ['신품 샌딩', 'sand'], paint: ['도장', 'paint'], finish: ['장착·광택', 'finish'] }[ph];
+      if (a === '보수') return { panel: ['판금', 'panel'], remove: ['점검', 'remove'], sand: ['샌딩', 'sand'], paint: ['도장', 'paint'], finish: ['광택', 'finish'] }[ph];
+      if (a === '탈장착') return ph === 'finish' ? ['장착', 'remove'] : (ph === 'sand' || ph === 'paint') ? ['탈거 상태', 'remove'] : ['탈거', 'remove'];
+      return ['점검', 'remove'];
+    }
+    if (a === '교환') return (ph === 'panel' || ph === 'remove') ? ['탈거·교환', 'remove'] : ['장착 완료', 'finish'];
+    if (a === '탈장착') return (ph === 'panel' || ph === 'remove') ? ['탈거', 'remove'] : ['장착', 'remove'];
+    if (a === '보수') return ['보수', 'panel'];
+    return ['점검', 'remove'];
+  }
+  function partGeom(p, G, suv) {
+    var L = G.L, W = G.W, sx = p.side === 'LH' ? -1 : 1, k = p.k, b, o, dist = 2.8, stand;
+    if (PAINT_PARTS[k]) b = partBox(k + (p.side ? ' ' + p.side : ''), G, suv);
+    else if (k === '헤드램프') b = [1.0, 0.4, 0.5, sx * (W / 2 - 0.8), G.lightY, -L / 2 + 0.05];
+    else if (k === '테일램프') b = [1.0, 0.4, 0.5, sx * (W / 2 - 0.8), G.lightY + 0.15, L / 2 - 0.05];
+    else if (k === '미러') b = [0.45, 0.4, 0.6, sx * (W / 2 + 0.5), suv ? 2.2 : 1.85, -L / 2 + 3.2];
+    else if (k === '앞휠') b = [0.6, 1.4, 1.4, sx * (W / 2 + 0.1), 0.75, -(L / 2 - 1.6)];
+    else if (k === '뒷휠') b = [0.6, 1.4, 1.4, sx * (W / 2 + 0.1), 0.75, (L / 2 - 1.6)];
+    else b = [W - 0.3, 0.15, 1.7, 0, suv ? 2.3 : 2.0, -L / 2 + 3.3];   /* 전면유리 */
+    if (k === '앞범퍼' || k === '헤드램프') { o = [0, 0.05, -1]; dist = 3; stand = [b[3] * 0.5, -L / 2 - 2.6]; }
+    else if (k === '뒷범퍼' || k === '테일램프') { o = [0, 0.05, 1]; dist = 3; stand = [b[3] * 0.5, L / 2 + 2.6]; }
+    else if (k === '본넷' || k === '전면유리') { o = [0, 1, -0.3]; dist = 3.2; stand = [0, -L / 2 - 2.3]; }
+    else if (k === '트렁크') { o = [0, 1, 0.3]; dist = 3.2; stand = [0, L / 2 + 2.3]; }
+    else { o = [sx, 0.1, 0]; dist = (k === '앞휠' || k === '뒷휠') ? 2.0 : 2.8; stand = [sx * (W / 2 + 2.6), b[5]]; }
+    return { size: [b[0], b[1], b[2]], pos: [b[3], b[4], b[5]], o: o, dist: dist, stand: stand };
+  }
+  function makeWorker() {
+    var g = new THREE.Group(), torso = new THREE.MeshStandardMaterial({ color: 0x2f6fb5, roughness: 0.7 });
+    var skin = new THREE.MeshStandardMaterial({ color: 0xe0b894, roughness: 0.8 }), dark = new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.8 });
+    function bx(w, h, d, m, x, y, z, parent) { var o = new THREE.Mesh((Math.abs(w - d) < 0.01 && h > 0.5) ? new THREE.CylinderGeometry(w * 0.56, w * 0.48, h, 10) : new THREE.BoxGeometry(w, h, d), m); o.castShadow = true; o.position.set(x, y, z); o.raycast = function () {}; (parent || g).add(o); return o; }
+    var legL = new THREE.Group(), legR = new THREE.Group(), armL = new THREE.Group(), armR = new THREE.Group();
+    legL.position.set(-0.28, 1.4, 0); legR.position.set(0.28, 1.4, 0); armL.position.set(-0.72, 2.55, 0); armR.position.set(0.72, 2.55, 0);
+    bx(0.4, 1.4, 0.4, dark, 0, -0.7, 0, legL); bx(0.4, 1.4, 0.4, dark, 0, -0.7, 0, legR);
+    bx(0.3, 1.1, 0.3, torso, 0, -0.5, 0, armL); bx(0.3, 1.1, 0.3, torso, 0, -0.5, 0, armR);
+    [armL, armR].forEach(function (a) { var hd = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), skin); hd.position.set(0, -1.12, 0); hd.raycast = function () {}; a.add(hd); });
+    bx(0.42, 0.2, 0.62, dark, 0, -1.42, 0.1, legL); bx(0.42, 0.2, 0.62, dark, 0, -1.42, 0.1, legR);
+    var tool = bx(0.16, 0.16, 0.8, dark, 0, -1.05, 0.35, armR);
+    bx(1.0, 1.25, 0.55, torso, 0, 2.05, 0);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), skin); head.position.set(0, 3.0, 0); head.raycast = function () {}; g.add(head);
+    bx(0.7, 0.16, 0.7, torso, 0, 3.25, 0);   /* 모자 */
+    g.add(legL); g.add(legR); g.add(armL); g.add(armR);
+    var cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.6, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xe08a00, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+    cone.rotation.x = -Math.PI / 2; cone.position.set(0, -1.05, 1.5); cone.visible = false; cone.raycast = function () {}; armR.add(cone);
+    g.traverse(function (o) { o.userData.noPick = true; });
+    return { g: g, torso: torso, armL: armL, armR: armR, legL: legL, legR: legR, tool: tool, cone: cone, x: 0, z: 0, ready: false };
+  }
+  function clearFx(v) { if (v.fx) v.group.remove(v.fx); v.fx = null; v.fxPicks = []; }
+  function buildFx(v, parts) {
+    clearFx(v);
+    if (!parts.length || !v.group) return;
+    var G = carGeos(v.suv), fx = new THREE.Group();
+    fx.userData.items = parts.map(function (p, i) {
+      var d = partGeom(p, G, v.suv);
+      var mat = new THREE.MeshStandardMaterial({ color: 0x9c3b34, roughness: 0.55, transparent: true, opacity: 0.95 });
+      var m = new THREE.Mesh(new THREE.BoxGeometry(d.size[0], d.size[1], d.size[2]), mat);
+      m.position.set(d.pos[0], d.pos[1], d.pos[2]); m.userData.veh = v; v.fxPicks.push(m); fx.add(m);
+      return { p: p, d: d, mesh: m, mat: mat, base: m.position.clone() };
+    });
+    var nw = ((v.workers && v.workers.length > 1) || parts.length > 3) ? 2 : 1;
+    fx.userData.workers = [];
+    for (var i = 0; i < nw; i++) { var w = makeWorker(); fx.add(w.g); fx.userData.workers.push(w); }
+    v.fx = fx; v.group.add(fx);
+  }
+  function syncWork() {
+    vehicles.forEach(function (v) {
+      var w = workOf(v.plate), txt = w ? w.work : '';
+      if (v.fxText !== txt || (v.fxWorkers || 0) !== ((v.workers && v.workers.length) || 0)) {
+        v.fxText = txt; v.fxWorkers = (v.workers && v.workers.length) || 0;
+        v.fxParts = parseWork(txt); buildFx(v, v.fxParts);
+      }
+    });
+  }
+  function sm(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  var SEG = 8;
+  function animateWork(t) {
+    vehicles.forEach(function (v) {
+      if (!v.fx) return;
+      var ph = phaseOf(v.zone.kind), items = v.fx.userData.items, ws = v.fx.userData.workers, n = items.length;
+      items.forEach(function (it, i) {
+        var st = stepOf(it.p, ph); it.step = st;
+        var lab = st[0], a = 0, c = ((t + i * 1.7) % SEG) / SEG;
+        if (lab === '탈거 상태') a = 1;
+        else if (lab.indexOf('탈거') === 0) a = c < 0.35 ? sm(c / 0.35) : c < 0.85 ? 1 : 1 - sm((c - 0.85) / 0.15);
+        else if (lab === '장착' || lab === '장착·광택') a = c < 0.4 ? 1 : c < 0.75 ? 1 - sm((c - 0.4) / 0.35) : c < 0.9 ? 0 : sm((c - 0.9) / 0.1);
+        it.mesh.position.set(it.base.x + it.d.o[0] * it.d.dist * a, it.base.y + it.d.o[1] * it.d.dist * a, it.base.z + it.d.o[2] * it.d.dist * a);
+        it.mesh.rotation.z = a * 0.15 * (it.d.o[0] || 0);
+        var dk = st[1], col = (dk === 'sand') ? 0xc9c0a3 : (dk === 'paint' || dk === 'finish' || lab === '장착 완료') ? v.paint[1] : 0x9c3b34;
+        it.mat.color.set(col);
+      });
+      ws.forEach(function (w, wi) {
+        var it = items[(Math.floor(t / SEG) + wi) % n], tx = it.d.stand[0], tz = it.d.stand[1], dk = it.step[1];
+        if (!w.ready) { w.x = tx; w.z = tz; w.ready = true; }
+        var dx = tx - w.x, dz = tz - w.z, dist = Math.hypot(dx, dz), sp = 0, dtw = 1 / 60;
+        if (dist > 0.05) { sp = Math.min(dist, 7 * dtw); w.x += dx / dist * sp; w.z += dz / dist * sp; }
+        var moving = dist > 0.3;
+        w.g.position.set(w.x, 0, w.z);
+        var fx0 = it.base.x - w.x, fz0 = it.base.z - w.z;
+        w.g.rotation.y = moving ? Math.atan2(dx, dz) : Math.atan2(fx0, fz0);
+        w.torso.color.setHex(DEPT[dk][2]);
+        var sw = Math.sin(t * 10 + wi);
+        if (moving) { w.legL.rotation.x = sw * 0.6; w.legR.rotation.x = -sw * 0.6; w.armL.rotation.x = -sw * 0.4; w.armR.rotation.x = sw * 0.4; w.cone.visible = false; }
+        else {
+          w.legL.rotation.x = w.legR.rotation.x = 0;
+          var spd = dk === 'panel' ? 12 : dk === 'sand' ? 8 : dk === 'paint' ? 3.5 : dk === 'finish' ? 7 : 9;
+          w.armL.rotation.x = -0.9 + Math.sin(t * spd * 0.5 + 1) * 0.15;
+          w.armR.rotation.x = -1.25 + Math.sin(t * spd + wi) * (dk === 'paint' ? 0.25 : 0.5);
+          w.cone.visible = dk === 'paint';
+        }
+      });
+    });
+  }
+  /* 말풍선 */
+  var tipEl = document.createElement('div'); tipEl.className = 'tip'; tipEl.hidden = true; stageEl.appendChild(tipEl);
+  var tipVeh = null, tipPending = false, tipEv = null;
+  function sideTxt(s) { return s === 'LH' ? '(좌)' : s === 'RH' ? '(우)' : ''; }
+  function showTip(v, e) {
+    if (tipVeh !== v) {
+      tipVeh = v; tipEl.textContent = '';
+      var h = el('div', 'tt-h'); h.appendChild(el('b', null, v.plate)); h.appendChild(el('span', null, v.zone.id + ' · ' + KIND[v.zone.kind].name)); tipEl.appendChild(h);
+      tipEl.appendChild(el('div', 'tt-m', '작업자 ' + ((v.workers && v.workers.length ? v.workers.join(', ') : v.worker) || '미지정')));
+      var w = workOf(v.plate);
+      tipEl.appendChild(el('div', 'tt-w', w && w.work ? w.work : '사고 입고리스트에 작업내용이 없습니다'));
+      v.fxLines = el('div', 'tt-p'); tipEl.appendChild(v.fxLines);
+    }
+    v.fxLines.textContent = '';
+    if (v.fx) v.fx.userData.items.forEach(function (it) {
+      if (!it.step) return;
+      var r = el('div', 'tt-r'), dot = el('i'); dot.style.background = DEPT[it.step[1]][1]; r.appendChild(dot);
+      r.appendChild(el('span', 'n', it.p.k + sideTxt(it.p.side) + ' ' + it.p.action));
+      r.appendChild(el('span', 's', it.step[0]));
+      var d = el('em', null, DEPT[it.step[1]][0]); d.style.color = DEPT[it.step[1]][1]; r.appendChild(d);
+      v.fxLines.appendChild(r);
+    });
+    tipEl.hidden = false;
+    var sr = stageEl.getBoundingClientRect(), x = e.clientX - sr.left + 16, y = e.clientY - sr.top - 12;
+    var tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+    if (x + tw > sr.width - 6) x = e.clientX - sr.left - tw - 16;
+    if (y - th < 6) y = th + 6; if (y > sr.height - 6) y = sr.height - 6;
+    tipEl.style.left = Math.max(6, x) + 'px'; tipEl.style.top = y + 'px';
+  }
+  function hideTip() { tipEl.hidden = true; tipVeh = null; }
+  renderer.domElement.addEventListener('pointerleave', hideTip);
+  renderer.domElement.addEventListener('pointermove', function (ev) {
+    if (ev.buttons) { hideTip(); return; }
+    tipEv = ev; if (tipPending) return; tipPending = true;
+    requestAnimationFrame(function () {
+      tipPending = false; var e = tipEv; if (!e) return;
+      var r = renderer.domElement.getBoundingClientRect();
+      mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(mouse, camera);
+      var targets = carPicks.slice(); vehicles.forEach(function (v) { if (v.fxPicks) targets = targets.concat(v.fxPicks); });
+      var hit = ray.intersectObjects(targets, false)[0];
+      if (hit && hit.object.userData.veh) showTip(hit.object.userData.veh, e); else hideTip();
+    });
+  });
+
+  /* ---------- theme ---------- */
+  var bgCanvas = document.createElement('canvas'); bgCanvas.width = 8; bgCanvas.height = 256;
+  var bgTex = new THREE.CanvasTexture(bgCanvas);
+  function applyTheme() {
+    var bg = bgCanvas.getContext('2d'), gr = bg.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, css('--panel')); gr.addColorStop(0.55, css('--scene')); gr.addColorStop(1, css('--scene'));
+    bg.fillStyle = gr; bg.fillRect(0, 0, 8, 256); bgTex.needsUpdate = true; scene.background = bgTex;
+    themed.forEach(function (o) { o.m.color.set(css(o.t)); });
+    zones.forEach(function (z) { z.edgeMat.color.set(css(KIND[z.kind].t)); });
+    if (selected && !selected.plate) selected.edgeMat.color.set(css('--fg'));
+    vehicles.forEach(refreshLabel);
+  }
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+
+  /* ---------- loop ---------- */
+  function resize() {
+    var w = stageEl.clientWidth, h = stageEl.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stageEl);
+  window.addEventListener('resize', resize);
+
+  var last = performance.now(), t0 = last;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    var fe = null; try { fe = window.frameElement; } catch (e) {}
+    if (fe && !fe.offsetWidth) { last = now; return; }   /* overlay closed: skip the frame */
+    var dt = Math.min((now - last) / 1000, 0.1); last = now;
+    zones.forEach(function (z) {
+      if (z.irMats.length) {
+        var on = z.slots.some(function (s) { return s.v && s.v.parked === z; });
+        z.irMats.forEach(function (m) { m.emissiveIntensity = on ? 1.1 + (reduce ? 0 : Math.sin((now - t0) / 300) * 0.15) : 0.08; });
+      }
+      if (!z.liftH) { z.liftY = 0; return; }
+      var d = z.liftTarget - z.liftY, s = 1.4 * dt;
+      z.liftY = reduce ? z.liftTarget : (Math.abs(d) <= s ? z.liftTarget : z.liftY + Math.sign(d) * s);
+      z.liftParts.forEach(function (p) {
+        if (p.userData.ram) { p.scale.y = Math.max(0.05, z.liftY); p.position.y = z.liftY / 2 + 0.05; }
+        else p.position.y = p.userData.baseY + z.liftY;
+      });
+    });
+    vehicles.forEach(function (v) { stepVehicle(v, dt); });
+    animateWork((now - t0) / 1000);
+    if (selected && selected.plate) { selRing.visible = true; selRing.position.set(selected.pos.x, 0.12, selected.pos.z); }
+    else selRing.visible = false;
+    if (goal) {
+      var k = 1 - Math.pow(0.02, dt);
+      if (goal.pos) camera.position.lerp(goal.pos, k);
+      controls.target.lerp(goal.target, k);
+      if ((!goal.pos || camera.position.distanceTo(goal.pos) < 0.2) && controls.target.distanceTo(goal.target) < 0.2) goal = null;
+    }
+    controls.update();
+    vehicles.forEach(function (v) {
+      var ls = Math.max(6.5, Math.min(13.5, camera.position.distanceTo(v.group.position) * 0.088));
+      v.label.scale.set(ls, ls * v.label.userData.canvas.height / 360, 1);
+    });
+    zones.forEach(function (z) { if (z.tag && z.kind !== 'spray' && z.kind !== 'body' && z.kind !== 'polish') z.tag.visible = !z.slots.some(function (sl) { return sl.v; }) && !(z.mergedInto && z.mergedInto.slots.some(function (sl) { return sl.v; })) && !z.mergedInto; });
+    var zf = Math.max(0.85, Math.min(1.7, camera.position.distanceTo(controls.target) / 95));
+    labelGroup.children.forEach(function (sp) {
+      if (!sp.userData.bx) { sp.userData.bx = sp.scale.x; sp.userData.by = sp.scale.y; }
+      sp.scale.set(sp.userData.bx * zf, sp.userData.by * zf, 1);
+    });
+    renderer.render(scene, camera);
+  }
+
+  /* ---------- controls ---------- */
+  document.getElementById('b-iso').addEventListener('click', function () { setView('iso'); });
+  document.getElementById('b-top').addEventListener('click', function () { setView('top'); });
+  document.getElementById('b-low').addEventListener('click', function () { setView('low'); });
+  document.getElementById('b-lab').addEventListener('click', function (e) {
+    var on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', on);
+    labelGroup.visible = on;
+    vehicles.forEach(function (v) { v.label.visible = on; });
+  });
+  document.getElementById('b-demo').addEventListener('click', function (e) { setDemo(e.currentTarget.getAttribute('aria-pressed') !== 'true'); });
+
+  var clockEl = document.getElementById('clock');
+  function tick() {
+    var d = new Date();
+    clockEl.textContent = '현재 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+    if (selected) renderDetail();
+  }
+  setInterval(tick, 1000);
+  setInterval(renderList, 15000);
+
+  function start() {
+    if (LIVE) {
+      var mg = loadJSON('iws3d.merged', {});
+      SAND_PAIRS.forEach(function (p) { if (mg[p[0]]) setMerged(zoneById[p[0]], zoneById[p[1]], true); });
+      document.getElementById('b-demo').hidden = true;
+      document.getElementById('foot').textContent = 'IWS 4F 작업자 출근 기록(타임클로킹)과 카메라 입차 기록으로 30초마다 갱신합니다. 베이 기록이 없는 차량은 위 목록에서 직접 지정할 수 있습니다.';
+      applyTheme(); renderPanel(); renderUnassigned(); resize(); tick();
+      requestAnimationFrame(loop);
+      window.FieldMap.ready = true;
+      return;
+    }
+    /* Example: P06 and P05 opened into one room */
+    setMerged(zoneById['P06'], zoneById['P05'], true);
+    /* Example fleet: spread across the floor */
+    var plan = ['line', 'line', 'line', 'line', 'bay', 'bay', 'bay', 'bay', 'lift', 'jig', 'ir', 'ir', 'sand', 'sand', 'sand', 'sand', 'sand', 'spray', 'spray', 'spray', 'spray', 'polish'];
+    PLATES.forEach(function (p, i) {
+      var free = freeSlots(plan[i]); if (!free.length) free = freeSlots(); if (!free.length) return;
+      var f = pick(free);
+      var v = newVehicle({ plate: p, worker: pick(WORKERS[teamOf(f.z.kind)]) });
+      moveVehicle(v, f.z, f.i, true);
+      v.since = Date.now() - (5 + Math.random() * 110) * 60000;
+    });
+    applyTheme(); renderPanel(); resize(); tick(); setDemo(true);
+    requestAnimationFrame(loop);
+    window.FieldMap.ready = true;
+  }
+  var fontsReady = (document.fonts && document.fonts.load)
+    ? Promise.race([
+        Promise.all([document.fonts.load('700 32px "Noto Sans KR"'), document.fonts.load('600 34px "IBM Plex Mono"')]),
+        new Promise(function (r) { setTimeout(r, 1500); })
+      ])
+    : Promise.resolve();
+  fontsReady.then(start, start);
+})();
+</script>
+<script>(function BOOT(U, T) {
+  function call(p) {
+    var qs = 'token=' + encodeURIComponent(T);
+    Object.keys(p).forEach(function (k) { qs += '&' + k + '=' + encodeURIComponent(p[k]); });
+    var ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var t = ac ? setTimeout(function () { ac.abort(); }, 30000) : null;
+    return fetch(U + '?' + qs, ac ? { signal: ac.signal } : {})
+      .then(function (r) { return r.json(); })
+      .then(function (j) { clearTimeout(t); return j; }, function (e) { clearTimeout(t); throw e; });
+  }
+  function st(j) { if (!j || !j.ok) throw new Error('sheet'); return { manual: j.manual || {}, merged: j.merged || {} }; }
+  window.__iws3dStore = {
+    assign: function (plate, code) { return call({ action: 'assign', plate: plate, code: code || '' }).then(st); },
+    merge: function (pair, on) { return call({ action: 'merge', pair: pair, on: on ? '1' : '0' }).then(st); }
+  };
+  function hm(t) { var d = new Date(t); return isNaN(d) ? '' : [d.getHours(), d.getMinutes()].map(function (n) { return String(n).padStart(2, '0'); }).join(':'); }
+  var busy = false;
+  function tick() {
+    var fm = window.FieldMap;
+    if (!fm || !fm.ready) { setTimeout(tick, 700); return; }
+    if (busy) return; busy = true;
+    call({ action: 'map' }).then(function (j) {
+      if (!j || !j.ok) throw new Error((j && j.error) || 'map');
+      fm.setWaiting(j.waiting || [], true);   /* 작업내용 글(작업자·부품 움직임 연출에 필요) + 작업대기목록 */
+      fm.update(j.list || [], st(j));
+      var un = Object.keys(j.unmapped || {});
+      /* j.at 은 시트를 읽은 시각일 뿐이라, 프로그램이 멈춰도 항상 최신으로 보인다 → 시트에 기록된 DMS 갱신시각(stamp)으로 표시 */
+      var sd = j.stamp ? new Date(String(j.stamp).replace(' ', 'T')) : null, ok = sd && !isNaN(sd);
+      var age = ok ? (Date.now() - sd.getTime()) / 60000 : null;
+      var now = new Date(), work = now.getDay() !== 0 && now.getHours() >= 7 && now.getHours() <= 20;
+      var stale = work && (age == null || age > 45);
+      var msg = 'DMS 기준 · ' + (ok ? hm(sd) : '갱신시각 없음') + ' 갱신 · 작업중 ' + (j.list || []).length + '대';
+      if (stale) msg += ' · 데이터가 오래됨(연동프로그램 확인)';
+      if (un.length) msg += ' · 구역 미지정 베이: ' + un.join(', ');
+      fm.setStatus(msg, un.length > 0 || stale);
+    }).catch(function (e) { fm.setStatus('시트 연결 오류 (' + e.message + ') · 30초 뒤 다시 시도', true); })
+      .then(function () { busy = false; });
+  }
+  tick(); setInterval(tick, 30000);
+})("https://script.google.com/macros/s/<웹앱ID_비공개>/exec","f24c26085210e348b2dfd5b0");</script></body></html>

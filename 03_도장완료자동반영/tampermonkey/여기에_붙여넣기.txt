@@ -1,0 +1,1 @@
+﻿Tampermonkey 도장완료 스크립트를 여기에 '도장완료_원본.txt' 로 붙여 넣어 주세요. (README.md 참고)

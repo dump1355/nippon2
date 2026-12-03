@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "IWS 차종·위치·작업자 연동",
+  "version": "3.1.0",
+  "description": "IWS의 차종코드·컬러코드·위치를 SA 통합 입고리스트로 보내고, 시트가 정한 공정 작업자·작업내용을 IWS에 저장합니다.",
+  "background": { "service_worker": "background.js" },
+  "permissions": ["alarms"],
+  "host_permissions": [
+    "https://iws.bmw.co.kr/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://iws.bmw.co.kr/*"],
+      "js": ["relay.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://iws.bmw.co.kr/*"],
+      "js": ["capture.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

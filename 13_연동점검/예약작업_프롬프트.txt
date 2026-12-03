@@ -1,0 +1,26 @@
+﻿---
+name: yeondong-jeomgeom-maesigan
+description: 평일 매시간 SA 시트 점검·PC 점검 감시, 이상 시 send.ps1로 나와의 채팅 전송 (~12/10)
+---
+
+계양 B/P 연동·자동작업 점검 — 시트 점검 + PC 점검 감시 (사용자 요청: 2026-12-03 시작, 평일(월~금)만 1시간마다, 2026-12-10까지). 사용자는 정비 현업 출신 간부라 쉬운 한국어로 짧게 쓴다. 이 작업은 읽기와 '나와의 채팅' 전송만 한다. 크롬·computer use는 쓰지 않는다. 다른 카톡방에는 보내지 않는다.
+
+(12/03 변경) Claude 앱 Code 탭에서는 카톡 연결(PlayMCP, KakaotalkChat-MemoChat)을 쓸 수 없다. PC 점검 결과(report.json)는 PC 점검 프로그램(13_연동점검\check.ps1 → send.ps1)이 매시 50분에 직접 '나와의 채팅'으로 보낸다. 이 예약작업은 report.json 을 보내지 않는다.
+카톡 전송은 반드시 아래 명령 하나로만 한다(전송 잠금·방 확인·중복 방지가 들어 있음). 다른 방법(직접 카톡 창 조작, PlayMCP 등)은 쓰지 않는다:
+  powershell.exe -NoProfile -Sta -ExecutionPolicy Bypass -File "C:\Users\KY-PAINT-C1\Documents\클로드프로젝트\13_연동점검\send.ps1" -Text "<글>" -Key "<키>"
+  - 종료 코드 0 = 보냄(또는 이미 보낸 키). 결과·사유는 13_연동점검\data\send_log.txt 마지막 줄. 실패해도 다시 실행하지 않는다(send.ps1 이 1회 재시도함).
+  - 글은 200자 이내.
+
+[0] 오늘이 토·일이거나 2026-12-10 이후(12/11~)이면 아무것도 보내지 않고 끝낸다. 단 12/11 이후 처음 실행되면 이 예약작업 자체를 끄고(update_scheduled_task enabled=false) '점검 기간이 끝나 꺼 둠' 한 줄만 보고한다.
+
+[1] PC 점검이 도는지 확인: C:\Users\KY-PAINT-C1\Documents\클로드프로젝트\13_연동점검\data\report.json 을 Read 로 읽는다(필드 id, time, status).
+ - 파일이 없거나 time 이 지금보다 75분 넘게 오래됐으면(07:50 첫 점검 전인 08시대 제외) PC 점검이 안 돈 것: 글 '🚨 연동점검 M/D(요일) HH:MM PC 점검 프로그램이 N분째 안 돎(작업 스케줄러 GyeyangBP_HealthCheck 확인)', 키 'pcstale_<report id 또는 none>' 로 send.ps1 실행.
+ - data\send_log.txt 마지막 몇 줄에 '못 보냄(포기)' 또는 '수동 확인 필요'가 최근 70분 안에 있으면 보고에만 적는다(다시 보내지 않음).
+ - status 가 END 이면 이 예약작업을 끈다.
+
+[2] 구글 시트 점검(읽기만): SA 통합 입고리스트 시트 ID 1eZcmoCzoABxpep9Ev6wsJ1X4Ifh4k4VGb8_oNJdRMDY. ToolSearch 로 구글 시트 get_values 를 불러와 '설정'!A1:B12 (마지막 갱신 / 마지막 RO리포트 올림 / 마지막 IWS 수신 / DMS_RO 행 수)와 '통합목록'!A1:I7 (I1 '갱신 M/D HH:MM', '전체' 행 합계 F열)을 읽는다.
+ - 이상 기준(한국시간): 마지막 갱신 30분 초과 → '🔴 SA 통합시트 10분 갱신 N분째 멈춤'. RO리포트 100분 초과 → '🟡 RO리포트 N분 전이 마지막'. IWS 수신 180분 초과 → '🟡 IWS 위치 수신 N분째 없음'. '전체' 합계가 직전(data\sheet_last.json 의 total)보다 15 이상 줄었거나 0 → '🟡 통합목록 합계 급감 A→B'. DMS_RO 행 수가 직전보다 200 넘게 줄면 '🟡 DMS_RO 행 급감'. 읽기 실패는 1회 재시도 후 '🟡 시트를 못 읽음'.
+ - 읽은 뒤 data\sheet_last.json 에 {"total":숫자,"dmsRo":숫자,"time":"지금"} 저장.
+ - 이상이 있으면 글 '🩺 시트 점검 M/D HH:MM' + 항목들, 키 'sheet_<YYYYMMDDHH>' 로 send.ps1 실행. 정상이면 보내지 않는다(PC 점검 결과 한 줄이 매시 따로 감).
+
+[3] 마지막에 '확인한 내용, 보낸 것과 send.ps1 결과'를 한두 줄로 보고. 문제를 발견해도 사용자 확인 없이 프로그램 재시작·파일(sheet_last.json 제외)·시트 수정은 하지 않는다.

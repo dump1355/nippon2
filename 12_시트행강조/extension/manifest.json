@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "시트 행 강조 (계양)",
+  "version": "1.0.0",
+  "description": "구글 시트에서 선택한 셀의 행을 강조합니다. 시트 내용과 서식은 바꾸지 않습니다.",
+  "permissions": ["storage"],
+  "action": { "default_popup": "popup.html", "default_title": "행 강조 설정" },
+  "content_scripts": [
+    {
+      "matches": ["https://docs.google.com/spreadsheets/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
