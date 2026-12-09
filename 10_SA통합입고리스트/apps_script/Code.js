@@ -61,7 +61,8 @@ var MARK_TABS = [{ name: 'F/L 차량', col: 'F/L' }, { name: 'XEV 차량', col: 
 
 var DMS_COLS = ['RO번호', '차량번호', '담당SA', '테크니션', '최초입고목적', '서비스타입', 'RO상태', '차량접수일시',
   '출고예정일시', '정산상태', '정산유형', '가정산일자', '정산완료일시', '시리즈', '모델', '고객형태', '고객명',
-  '고객의견', '작업지시서의견', '노트의견', '내부의견', 'RO갱신일시', '올린시각'];
+  '고객의견', '작업지시서의견', '노트의견', '내부의견', 'RO갱신일시', '올린시각',
+  'RO발행일시'];   // (12/09) my DMS RO상세현황의 RO일자와 같은 값. 금일입고 판정에 씀. 옛 칸이 밀리지 않게 맨 끝에 붙임
 
 var KAKAO_COLS = ['등록시각', 'RO번호', '차량번호', '담당SA', '메시지', '내용키', '상태', '발송시각', '보낼 방'];   // (12/01) 방마다 한 줄 (카톡.js)
 
@@ -159,6 +160,9 @@ function ensureSheets_() {
     done.setFrozenRows(1); done.setFrozenColumns(2);
   }
   var dms = get(CFG.DMS);
+  ensureCols_(dms, DMS_COLS.length);
+  if (dms.getRange(1, DMS_COLS.length).getValue() !== DMS_COLS[DMS_COLS.length - 1])   // (12/09) 새로 붙인 칸의 머리글
+    dms.getRange(1, DMS_COLS.length).setValue(DMS_COLS[DMS_COLS.length - 1]).setFontWeight('bold').setBackground('#D9D9D9');
   if (dms.getRange(1, 1).getValue() !== DMS_COLS[0]) {
     dms.getRange(1, 1, 1, DMS_COLS.length).setValues([DMS_COLS]).setFontWeight('bold').setBackground('#D9D9D9');
     dms.setFrozenRows(1);
@@ -411,13 +415,21 @@ function readSaInputFrom_(name, map) {
 // (11/26 사용자 결정) 입고리스트는 완전히 빼고 DMS RO 리포트(DMS_RO 탭)만으로 만듦.
 // 대상: 사고수리 RO, 차량접수일시가 시작일 이후, RO취소 제외.
 // 구역: 인보이스 완료·정산완료 → 완료차량 / 가정산 완료 → 선마감 / End Control 요청 → 세차·출고대기 /
-//       그 밖(상담시작·상담완료·정비시작 등) → 오늘 접수면 금일입고, 아니면 작업중.
+//       그 밖(상담시작·상담완료·정비시작 등) → 오늘 RO가 나온 차면 금일입고(todayIn_), 아니면 작업중.
 // 작업완료: End Control 요청 이후(End Control 요청·인보이스 완료·정산완료)면 체크.
 // 작업내용: DMS 작업지시서의견, 고객합의·전달사항: DMS 고객의견 (고객 정보 토막은 뺌).
 var RO_DONE = /인보이스 완료|정산완료/;
+// (12/09 사용자 요청) 금일입고 = RO발행일시(my DMS RO상세현황의 RO일자)가 오늘인 차. my DMS 오늘 입고 대수와 맞추기 위함.
+//   예약을 미리 잡아 차량접수일시가 전날 이전으로 찍힌 차도 오늘 RO가 나오면 금일입고로 봄.
+//   RO발행일시가 아직 안 올라온 RO, 또는 설정 '금일입고 기준' = 차량접수일 이면 예전처럼 차량접수일시로 봄.
+function todayIn_(d, inDay, t, byPub) {
+  var pub = byPub ? parseDay_(d['RO발행일시']) : null;
+  return (pub || inDay).getTime() === t.getTime();
+}
 function buildRows_() {
   var start = parseDay_(setting_('입고리스트 시작일')) || new Date(2026, 9, 1);
   var t = today_();
+  var byPub = String(setting_('금일입고 기준') || 'RO발행일').trim() !== '차량접수일';   // (12/09) 금일입고를 RO발행일로 판정. 설정 탭에 '금일입고 기준' = 차량접수일 줄을 넣으면 예전 방식
   var dms = readDms_();
   var bp = readBp_();                 // 계양B/P작업현황 · DMS작업 · 도장부 시트 (RO번호 기준, 읽기만)
   var keep = readSaInput_();
@@ -443,7 +455,7 @@ function buildRows_() {
     if (invoiced && workDone) section = '완료';                    // 세차방 + 인보이스 둘 다 끝난 차
     else if (invoiced || /가정산/.test(st) || /가정산/.test(settle)) section = '선마감';
     else if (workDone) section = '세차·출고대기';
-    else if (inDay.getTime() === t.getTime()) section = '금일입고';
+    else if (todayIn_(d, inDay, t, byPub)) section = '금일입고';
     else section = '작업중';
     var note = parseNote_(d['노트의견']);
     var k = keep[ro] || {};
