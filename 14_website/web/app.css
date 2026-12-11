@@ -333,3 +333,4 @@ td.inp:hover,span.inp:hover{background:#F2F8FE}
 .work-line .wl{display:block}.work-line .wl+.wl{margin-top:1px}.work-line>b{vertical-align:top}.work-line>b+span:has(.wl){display:inline-block;vertical-align:top}
 .xtra{margin-left:8px;padding:0 6px;border-radius:6px;font-size:.92em;font-weight:600;color:var(--dc,inherit);background:#F3F5F8;border:1px dashed #C9D2DC}
 .xtra.other{margin-left:10px}
+.tbl td.ro-red{color:#D92D20;font-weight:700}

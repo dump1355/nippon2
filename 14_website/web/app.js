@@ -593,6 +593,11 @@
     if (col.input) return inputCell(td, d, r, col, raw);
     if (col.name === '공정' && d.flow && d.flow.has(r)) return flowCell(td, d.flow.get(r));
     if (!raw) return td;
+    // 도장: 'DMS (입력)'에 이름이 들어가면 RO번호 빨간색 (사용자 요청 12/11)
+    if (col.name === 'RO번호' && tabDeptName() === '도장') {
+      const dc = headOf(d).head.findIndex(h => /^DMS\s*\(입력\)/.test(h));
+      if (dc >= 0 && txt(d.rows[r][dc]).trim()) { td.classList.add('ro-red'); td.title = 'DMS 입력: ' + txt(d.rows[r][dc]).trim(); }
+    }
     if (col.check) { if (raw === 'TRUE') td.append(el('span', { class: 'chk', text: '✔', 'aria-label': '체크됨' })); else td.classList.add('blank'); return td; }
     if (PLATE.test(raw)) {
       td.append(el('a', { class: 'plate', href: '#car/' + encodeURIComponent(raw.replace(/\s+/g, '')), text: raw }));
@@ -773,7 +778,7 @@
       btns.forEach(b => { b.disabled = false; });
       if (!res || !res.ok) { msg.textContent = '저장 못 했습니다: ' + why((res && res.error) || 'offline'); return; }
       close();
-      state.tab = applyInputs(d.inputBase, res.values || {}, d.inputWhere.book, d.inputWhere.tab);
+      state.tab = Object.assign(applyInputs(d.inputBase, res.values || {}, d.inputWhere.book, d.inputWhere.tab), d.deptStores ? { deptStores: d.deptStores } : {});
       drawLists();
       toast(plate + ' ' + col.name + (value === null ? ' → 시트 값으로 되돌림' : ' 저장했습니다'));
       if (/^작업상태/.test(col.name) && tabDeptName() === '도장') refreshFlow(); // 하도·상도·광택 → 공정 칸도 바로
