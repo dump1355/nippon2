@@ -18,12 +18,43 @@
   const state = { sel: DEFAULT_PAGE, open: loadOpen(), page: null, query: '' };
 
   // ---- 데이터 ----
-  // 지금은 예시 데이터. 3일차(DB)부터는 fetch('/api/page/' + id), fetch('/api/car/' + plate) 로 바꾼다.
+  // SA 화면(현황판·통합목록·구역별·담당SA별)은 실제 시트(/api/sa-list)를 먼저 읽고,
+  // 못 읽으면 예시 데이터로 보여 주면서 위 띠에 이유를 적는다. 나머지 화면은 아직 예시.
+  const SA = window.SaData;
+  const live = { data: null, at: 0, reason: '' };
+  const REASONS = {
+    not_configured: '서버 로그인 설정이 아직 없음',
+    no_login: '로그인이 필요함 — 새로고침 해 주세요', bad_token: '로그인 확인 실패 — 새로고침 해 주세요',
+    expired: '로그인 시간이 지남 — 새로고침 해 주세요', certs: '로그인 확인 서버에 연결하지 못함',
+    sa_not_configured: '시트 연결 설정 전', sheet_unreachable: '시트에 연결하지 못함',
+    sheet_token: '시트 연결 토큰이 맞지 않음 (시트에 WEB_TOKEN 만들기 전일 수 있음)', sheet_no_sheet: '시트에서 통합목록 탭을 찾지 못함',
+  };
+  async function getSa() {
+    if (Date.now() - live.at < 60000) return live.data; // 1분 안에는 다시 묻지 않음
+    live.at = Date.now();
+    try {
+      const r = await fetch('/api/sa-list', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && j.ok) { live.data = j; live.reason = ''; return j; }
+      live.reason = (j && REASONS[j.error]) || ('서버 응답 ' + r.status + (j && j.error ? ' ' + j.error : ''));
+    } catch (e) {
+      live.reason = '서버에 연결하지 못함 (로그인이 끝났으면 새로고침)';
+    }
+    return live.data; // 전에 받은 값이 있으면 그대로 씀
+  }
   async function loadPage(id) {
+    if (SA.TITLES[id]) {
+      const data = await getSa();
+      if (data) { const p = SA.build(id, data); if (p) return Object.assign(p, { live: true }); }
+    }
     const p = window.SAMPLE.pages[id];
-    return p ? Object.assign({ id }, p) : null;
+    return p ? Object.assign({ id, live: false }, p) : null;
   }
   async function loadCar(plate) {
+    if (live.data) {
+      const r = SA.car(plate, live.data);
+      if (r) return r;
+    }
     const c = window.SAMPLE.cars[plate];
     if (c) return Object.assign({ plate }, c);
     // 상세 자료가 없는 예시 차: 목록 줄에서 찾은 값만 보여 줌
@@ -36,7 +67,7 @@
     return null;
   }
   function groupOf(id) { return MENU.find(g => g.items.includes(id)); }
-  function titleOf(id) { const p = window.SAMPLE.pages[id]; return p ? p.title : id; }
+  function titleOf(id) { if (SA.TITLES[id]) return SA.TITLES[id][0]; const p = window.SAMPLE.pages[id]; return p ? p.title : id; }
 
   // ---- 접힘 상태는 이 기기에만 기억 ----
   function loadOpen() {
@@ -67,16 +98,16 @@
     return n;
   }
   const carHref = plate => '#car/' + encodeURIComponent(plate);
-  function cell(v) {
+  function cell(v, isPlate) {
     const s = String(v == null ? '' : v);
-    return PLATE.test(s) ? el('td', null, [el('a', { class: 'plate', href: carHref(s), text: s })]) : el('td', { text: s });
+    return (isPlate === undefined ? PLATE.test(s) : isPlate && s) ? el('td', null, [el('a', { class: 'plate', href: carHref(s), text: s })]) : el('td', { text: s });
   }
 
   // ---- 왼쪽 메뉴 ----
   function renderMenu() {
     const box = document.getElementById('tree');
     box.replaceChildren();
-    const counts = window.SAMPLE.counts || {};
+    const counts = live.data ? SA.counts(live.data) : (window.SAMPLE.counts || {});
     MENU.forEach(g => {
       const open = state.open[g.id] !== false;
       const listId = 'tree-' + g.id;
@@ -103,13 +134,16 @@
   }
 
   // ---- 목록 화면 ----
-  function filteredRows() {
+  // 검색에 맞는 줄 번호들
+  function filteredIdx() {
     const p = state.page;
     if (!p) return [];
     const q = state.query.trim().toLowerCase().replace(/\s+/g, '');
-    if (!q) return p.rows;
-    return p.rows.filter(r => r.some(v => String(v).toLowerCase().replace(/\s+/g, '').includes(q)));
+    const all = p.rows.map((_, i) => i);
+    if (!q) return all;
+    return all.filter(i => p.rows[i].some(v => String(v).toLowerCase().replace(/\s+/g, '').includes(q)));
   }
+  function filteredRows() { return filteredIdx().map(i => state.page.rows[i]); }
 
   function renderPage(view) {
     const p = state.page;
@@ -154,7 +188,7 @@
       el('div', { class: 'bars' }, bars.items.map(([name, now, done, color]) => el('div', null, [
         el('div', { class: 'bar-label' }, [
           el('span', null, [el('span', { class: 'dot', style: 'background:' + color, 'aria-hidden': 'true' }), ' ' + name]),
-          el('span', { text: now + ' / 오늘 완료 ' + done }),
+          el('span', { text: done == null ? now + '대' : now + ' / 오늘 완료 ' + done }),
         ]),
         el('div', { class: 'bar-track' }, [el('div', { class: 'bar-fill', style: 'width:' + Math.round(now / max * 100) + '%;background:' + color })]),
       ]))),
@@ -169,7 +203,8 @@
     head.replaceChildren(el('tr', null, p.cols.map(h => el('th', { scope: 'col', text: h }))));
     body.replaceChildren();
     const rows = filteredRows();
-    rows.forEach(r => body.append(el('tr', null, r.map(cell))));
+    const pc = p.plateCol;
+    rows.forEach(r => body.append(el('tr', null, r.map((v, k) => cell(v, pc === undefined ? undefined : k === pc)))));
     if (!rows.length) {
       body.append(el('tr', null, [el('td', { class: 'empty', colspan: String(p.cols.length),
         text: state.query ? '검색 결과가 없습니다' : '차가 없습니다' })]));
@@ -189,6 +224,7 @@
       view.append(el('section', { class: 'panel pad' }, [el('h1', { text: plate }), el('p', { class: 'desc', text: '이 차량의 자료를 찾지 못했습니다.' })]));
       return;
     }
+    if (c.real) { renderRealCar(view, c); return; }
     if (c.basic) {
       view.append(el('section', { class: 'panel pad' }, [
         el('h1', { text: plate }),
@@ -242,6 +278,22 @@
     ]));
   }
 
+  // 실제 통합목록 한 줄을 묶음별로 보여 줌 (보기만)
+  function renderRealCar(view, c) {
+    const d = parseFloat(c.stay);
+    const stayCls = d >= 14 ? 'tag-red' : d >= 7 ? 'tag-orange' : 'tag-gray';
+    view.append(el('section', { class: 'panel pad car-head' }, [
+      el('div', { class: 'row-wrap' }, [
+        el('h1', { text: c.plate }),
+        c.stay !== '' ? el('span', { class: 'tag ' + stayCls, text: '숙박 ' + c.stay + '일' }) : null,
+        c.zone ? el('span', { class: 'tag tag-orange', text: c.zone }) : null,
+      ]),
+    ]));
+    view.append(el('div', { class: 'grid2' }, c.groups.map(([name, pairs]) =>
+      el('section', { class: 'panel pad' + (name === '전달사항' ? ' note-yellow' : '') }, [el('h2', { text: name }), defList(pairs)]))));
+    view.append(el('p', { class: 'muted small', text: '통합목록 탭 그대로입니다. 고치기는 아직 시트에서 합니다.' }));
+  }
+
   function defList(pairs) {
     const dl = el('dl', { class: 'dl' });
     pairs.forEach(([k, v]) => { dl.append(el('dt', { text: k }), el('dd', { text: String(v == null || v === '' ? '-' : v) })); });
@@ -274,7 +326,9 @@
   function downloadCsv() {
     const p = state.page;
     if (!p) return;
-    const lines = [p.cols].concat(filteredRows()).map(r => r.map(csvCell).join(','));
+    // 실제 데이터는 목록에 안 보이는 칸까지 전부 내려받음
+    const src = p.full || { cols: p.cols, rows: p.rows };
+    const lines = [src.cols].concat(filteredIdx().map(i => src.rows[i])).map(r => r.map(csvCell).join(','));
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const d = new Date();
     const ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
@@ -282,6 +336,20 @@
     document.body.append(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ---- 위 띠: 실제 데이터인지 예시인지 ----
+  function setNote() {
+    const n = document.getElementById('dataNote');
+    const p = state.page;
+    const isLive = location.hash.startsWith('#car/') ? !!live.data : !!(p && p.live);
+    n.className = 'data-note ' + (isLive ? 'live' : 'sample');
+    if (isLive) {
+      n.textContent = '실제 시트 데이터 · 시트 갱신 ' + (live.data.updated || '-') + (live.reason ? ' (최신 읽기 실패: ' + live.reason + ')' : '');
+    } else {
+      n.textContent = '이 화면은 예시(가짜) 데이터입니다.' + (p && SA.TITLES[state.sel] && live.reason ? ' 실제 시트를 못 읽은 이유: ' + live.reason : ' 실제 시트 연결은 차례로 붙입니다.');
+    }
+    document.getElementById('updated').textContent = live.data ? '시트 갱신 ' + (live.data.updated || '-') : window.SAMPLE.updated;
   }
 
   // ---- 화면 이동 ----
@@ -304,6 +372,7 @@
       view.replaceChildren();
       renderPage(view);
     }
+    setNote();
     renderMenu();
     window.scrollTo(0, 0);
     document.body.classList.remove('menu-open');
@@ -315,7 +384,6 @@
       const open = document.body.classList.toggle('menu-open');
       e.currentTarget.setAttribute('aria-expanded', String(open));
     });
-    document.getElementById('updated').textContent = window.SAMPLE.updated;
     window.addEventListener('hashchange', go);
     go();
   });
