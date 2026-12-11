@@ -30,3 +30,14 @@ assert.equal(pan.st.length, pan.rows.length);
 const done = M.doneTab(cs);
 assert.deepEqual(done.rows.slice(1).map(r => r[0]), ['44라4444', '22나2222']); // 인보이스 최근 순
 console.log('bp_merge ok');
+
+// 위 숫자 다시 세기
+const t2 = { ok: true, frozen: 3, widths: [1, 1, 1, 1, 1], styles: S, merges: [],
+  rows: [['판금', '', '', '', ''], ['전체 1대', '30일 넘음 0대', '오늘 출고 0대', '작업자 미입력 0대', 'F/L 0대'],
+    ['차량번호', '체류일', '출고일', '작업자 (입력)', 'F/L'],
+    ['11가1111', '31', '2026-12-11', '', 'F/L'], ['22나2222', '3', '12-11', '김', '']] };
+t2.st = t2.rows.map(r => r.map(() => 0));
+const hd = { H: 2, head: t2.rows[2].map(x => x.replace(/\s+/g, '')) };
+M.recount(t2, hd, new Date(2026, 11, 11));
+assert.deepEqual(t2.rows[1], ['전체 2대', '30일 넘음 1대', '오늘 출고 2대', '작업자 미입력 1대', 'F/L 1대']);
+console.log('recount ok');

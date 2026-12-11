@@ -83,12 +83,43 @@
       d.rows.push(map.map(i => (i >= 0 ? cs.rows[r][i] : '')));
       d.st.push(map.map(() => plain));
     });
+    recount(d, t);
     const bits = [];
     if (add.length) bits.push(dept + ' 탭에 없지만 인보이스까지 안 끝난 ' + dept + ' 작업 차 ' + add.length + '대를 Car Stock통합에서 덧붙였습니다(맨 아래).');
     if (removed) bits.push('작업완료·인보이스가 끝난 ' + removed + '대는 \'완료\' 메뉴로 옮겼습니다.');
     d.siteNote = bits.join(' ');
     d.added = add.length;
     return d;
+  }
+
+  // 위 숫자(전체·30일 넘음·오늘 출고·작업자 미입력·F/L)를 합친 목록 기준으로 다시 셈 (사용자 요청 12/11)
+  // 시트와 같은 규칙: 체류일 > 30, 출고(일)에 오늘 MM-DD, 작업자 (입력) 빈칸, F/L 칸에 글자. 작업중·대기·SP 배정 등은 시트 값 그대로.
+  function recount(d, t, today) {
+    const now = today || new Date();
+    const mmdd = String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    const c = n => t.head.indexOf(norm(n));
+    const plate = c('차량번호');
+    const body = d.rows.slice(t.H + 1).filter(r => String(r[plate] || '').trim());
+    const outCol = c('출고일') >= 0 ? c('출고일') : c('출고');
+    const count = (i, f) => (i < 0 ? null : body.filter(r => f(String(r[i] == null ? '' : r[i]).trim())).length);
+    const nums = [
+      [/^전체\s*\d+대/, '전체 ' + body.length + '대'],
+      [/^30일 넘음\s*\d+대/, count(c('체류일'), v => +v > 30)],
+      [/^오늘 출고\s*\d+대/, count(outCol, v => v.includes(mmdd))],
+      [/^작업자 미입력\s*\d+대/, count(c('작업자 (입력)'), v => !v)],
+      [/^F\/L\s*\d+대/, count(c('F/L'), v => !!v)],
+    ];
+    for (let r = 0; r < t.H; r++) {
+      d.rows[r] = d.rows[r].map(v => {
+        const s = String(v == null ? '' : v);
+        for (const [re, val] of nums) {
+          if (val == null || !re.test(s)) continue;
+          if (typeof val === 'string') return s.replace(re, val);
+          return s.replace(re, m => m.replace(/\d+대$/, val + '대'));
+        }
+        return v;
+      });
+    }
   }
 
   // '완료' 메뉴: Car Stock통합에서 작업완료 + 인보이스 둘 다 끝난 차, 인보이스 최근 순
@@ -117,5 +148,5 @@
     };
   }
 
-  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey };
+  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey, recount };
 })(typeof window !== 'undefined' ? window : globalThis);
