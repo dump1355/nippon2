@@ -747,6 +747,12 @@
     return box;
   }
   const fmtAt = iso => { const t = new Date(iso); return isNaN(t) ? '' : (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); };
+  // 계양 직원 명단 (사용자 제공 12/11): 판금 = Body, IR = Body(IR), 도장 = Paint
+  const STAFF = {
+    판금: ['이준재', '김주성', '유종우', '한강희', '신광섭', '김민수', '임형진', '최진일', '임헌규', '신수민', '김현빈', '함형준', '오성환'],
+    IR: ['김명환', '장유남', '강기목', '장민재'],
+    도장: ['강기목', '강범서', '이인제', '송현준', '서재동', '김성현', '김지훈', '서대웅', '박도연', '김태윤'],
+  };
   function openEditor(d, r, col) {
     document.querySelector('.editor-back')?.remove();
     const t = headOf(d);
@@ -762,7 +768,17 @@
     const seen = new Map();
     for (let i = t.H + 1; i < d.rows.length; i++) { const v = txt(d.rows[i][col.c]).trim(); if (v && v.length <= 12 && !v.includes('\n')) seen.set(v, (seen.get(v) || 0) + 1); }
     if (/^작업상태/.test(col.name) && tabDeptName() === '도장') ['하도', '상도', '광택', '광택완료', '도장대기', '부품대기'].forEach((v, i) => seen.set(v, 1000 - i));
-    const picks = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([v]) => el('button', { type: 'button', class: 'fchip', text: v, onclick: () => { area.value = v; area.focus(); } }));
+    // 작업자·DMS 칸: 부서 직원 명단에서 눌러 넣기 (여러 명이면 쉼표로, 다시 누르면 빠짐) — 사용자 제공 명단 12/11
+    const staff = /^(작업자|DMS)/.test(col.name) && STAFF[tabDeptName()];
+    const names = () => area.value.split(/[,，/]/).map(x => x.trim()).filter(Boolean);
+    const paintStaff = () => staffBtns.forEach(b => { const on = names().includes(b.textContent); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    const staffBtns = staff ? staff.map(n => el('button', { type: 'button', class: 'fchip', text: n, onclick: () => {
+      const cur2 = names(); const i = cur2.indexOf(n);
+      if (i >= 0) cur2.splice(i, 1); else cur2.push(n);
+      area.value = cur2.join(', '); paintStaff(); area.focus();
+    } })) : [];
+    if (staff) { area.addEventListener('input', paintStaff); paintStaff(); }
+    const picks = staff ? staffBtns : [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([v]) => el('button', { type: 'button', class: 'fchip', text: v, onclick: () => { area.value = v; area.focus(); } }));
     const close = () => { back.remove(); document.removeEventListener('keydown', esc); };
     const esc = e => { if (e.key === 'Escape') close(); };
     const send = async value => {
