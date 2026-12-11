@@ -261,6 +261,7 @@
       g.mergeChecks = checks.length >= 2;
       g.rows = rows;
       g.lead = g.cols.find(c => c.plate) || g.cols[0];
+      if (g.lead.plate) g.rows = g.rows.filter(r => txt(d.rows[r][g.lead.c]).trim()); // 차량번호 없는 빈 줄(체크칸만 있는 줄)은 뺌
       const fc = g.cols.filter(c => c.facet && c !== g.lead).sort((a, b) => FACET_ORDER(a.name) - FACET_ORDER(b.name));
       g.facets = fc.filter(c => FACET_ORDER(c.name) < 99).slice(0, 2);
       if (!g.facets.length) g.facets = fc.slice(0, 1);
