@@ -43,6 +43,7 @@
   const why = e => REASONS[e] || (e === 'offline' ? '서버에 연결하지 못함 (로그인이 끝났으면 새로고침)' : String(e || '알 수 없음'));
   function addVirtual() {
     const t = state.tabs.bp || [];
+    if (!t.some(x => x.name === '출고·정산 대기')) t.push({ name: '출고·정산 대기', color: '#A3195B', virtual: true });
     if (!t.some(x => x.name === '완료')) t.push({ name: '완료', color: '#17663A', virtual: true });
     state.tabs.bp = t;
   }
@@ -867,6 +868,7 @@
     return d.ok ? withInputs(bk, name, d) : d;
   }
   async function loadBase(bk, name) {
+    if (bk === 'bp' && name === '출고·정산 대기') { const cs = await api(CS_PATH); return cs.ok ? window.BpMerge.washedTab(await withFlow(window.BpMerge.activeOnly(cs), cs, null, true)) : cs; }
     if (bk === 'bp' && name === '완료') { const cs = await api(CS_PATH); return cs.ok ? window.BpMerge.doneTab(cs) : cs; }
     const d = await api('/api/tab?book=' + bk + '&tab=' + encodeURIComponent(name));
     if (bk !== 'bp' || !d.ok) return d;
@@ -877,7 +879,7 @@
     return d;
   }
   // 공정 흐름 칸 (bp-merge.js flowMap): DMS작업현황 + 도장 작업상태(사이트 입력 포함)
-  async function withFlow(d, cs, paintTab) {
+  async function withFlow(d, cs, paintTab, keepWashed) {
     try {
       const [dms, paint0] = await Promise.all([
         api('/api/tab?book=bp&tab=' + encodeURIComponent('DMS작업현황')),
@@ -885,7 +887,7 @@
       ]);
       const paint = paint0.ok ? await withInputs('bp', '도장', paint0) : null;
       const out = window.BpMerge.addFlowCol(d, window.BpMerge.flowMap(cs, dms.ok ? dms : null, paint));
-      return d === cs || d.tab === 'Car Stock통합' ? out : window.BpMerge.hideWashed(out);
+      return keepWashed ? out : window.BpMerge.hideWashed(out);
     } catch (e) { console.warn('공정 흐름 실패', e); return d; }
   }
 

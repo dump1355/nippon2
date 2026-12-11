@@ -266,7 +266,7 @@
     return out;
   }
 
-  // 부서 탭: 세차까지 끝난 차(출고·가정산·인보이스 대기)는 안 보임 (사용자 요청 12/11). Car Stock통합에는 그대로.
+  // 판금·도장·IR·Car Stock통합: 세차까지 끝난 차(출고·가정산·인보이스 대기)는 안 보임 (사용자 요청 12/11) → '출고·정산 대기' 메뉴로
   function hideWashed(d) {
     if (!d.flow) return d;
     const t = table(d);
@@ -280,8 +280,22 @@
     d.flow.forEach((f, i) => { if (map.has(i)) out.flow.set(map.get(i), f); });
     recount(out, t);
     markToday(out, t);
-    out.siteNote = (d.siteNote ? d.siteNote + ' ' : '') + '세차까지 끝난 ' + gone + '대(출고·가정산·인보이스 대기)는 이 탭에서 뺐습니다(Car Stock통합에서 보임).';
+    out.siteNote = (d.siteNote ? d.siteNote + ' ' : '') + '세차까지 끝난 ' + gone + '대(출고·가정산·인보이스 대기)는 \'출고·정산 대기\' 메뉴로 옮겼습니다.';
     return out;
+  }
+
+  // '출고·정산 대기' 메뉴: 세차(작업완료)는 끝났고 가정산·인보이스가 남은 차. 입력: 공정 칸을 넣은 Car Stock통합
+  function washedTab(d) {
+    const t = table(d);
+    const rows = [], st = [], flow = new Map();
+    rows.push(d.rows[t.H].slice()); st.push(d.st[t.H].slice());
+    for (let r = t.H + 1; r < d.rows.length; r++) {
+      const f = d.flow && d.flow.get(r);
+      if (!f || f.idx < 5) continue;
+      flow.set(rows.length, f); rows.push(d.rows[r]); st.push(d.st[r]);
+    }
+    return { ok: true, book: 'bp', tab: '출고·정산 대기', fetchedAt: d.fetchedAt, frozen: 1, widths: d.widths, merges: [], rows, st, styles: d.styles, flow,
+      siteNote: '세차(작업완료)는 끝났고 SA 출고·가정산·인보이스가 남은 차 ' + (rows.length - 1) + '대 (Car Stock통합 기준). 인보이스까지 끝나면 \'완료\' 메뉴로 갑니다.' };
   }
 
   // '완료' 메뉴: Car Stock통합에서 작업완료 + 인보이스 둘 다 끝난 차, 인보이스 최근 순
@@ -310,5 +324,5 @@
     };
   }
 
-  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey, recount, markToday, isToday, flowOne, flowMap, addFlowCol, hideWashed, STEPS };
+  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey, recount, markToday, isToday, flowOne, flowMap, addFlowCol, hideWashed, washedTab, STEPS };
 })(typeof window !== 'undefined' ? window : globalThis);

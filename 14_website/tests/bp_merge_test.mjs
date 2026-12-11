@@ -88,5 +88,7 @@ console.log('recount ok');
   d.flow = new Map([[2, { idx: 1 }], [3, { idx: 5 }]]);
   const h = BpMerge.hideWashed(d);
   eq(h.rows.length, 3, '세차 끝난 차 뺌'); eq(h.rows[0][0], '전체 1대', '다시 셈'); eq(h.flow.get(2).idx, 1, '줄 번호 다시');
+  const w = BpMerge.washedTab(Object.assign({}, d, { frozen: 2, styles: [] }));
+  eq(w.rows.length, 2, '출고 대기만'); eq(w.rows[1][0], '34나5678', '출고 대기 차'); eq(w.flow.get(1).idx, 5, '흐름 유지');
   console.log('flow ok');
 }
