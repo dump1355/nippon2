@@ -1069,6 +1069,7 @@ function okToken_(t) {
 
 function doGet(e) {
   var p = e.parameter || {};
+  if (p.action === 'web_list') return json_(webList_(p.token));   // (12/11) 웹사이트 읽기 전용, WEB_TOKEN 따로 (웹목록.js)
   if (!okToken_(p.token)) return json_({ ok: false, error: 'token' });
   var a = p.action;
   if (a === 'ping') return json_({ ok: true });
