@@ -492,6 +492,7 @@
             work2 ? el('span', null, [workItems(d, r, disp(work2))]) : null,
             el('button', { type: 'button', class: 'w2-edit', text: work2 ? '✎' : '+ 추가 작업 적기', 'aria-label': work2Col.name + ' 고치기',
               onclick: e => { e.stopPropagation(); openEditor(d, r, work2Col); } }),
+            ...Object.entries(extrasOf(d, rowKey(d, headOf(d), r))).map(([dp, v]) => { const sp = el('span', { class: 'xtra other', text: dp + ' 추가: ' + v.replace(/\n+/g, ' / ') }); sp.style.setProperty('--dc', DEPT[dp]); return sp; }),
           ]));
         }
         tb.append(el('tr', { class: 'work' }, [el('td', { colspan: String(ncols) }, [line])]));
@@ -872,21 +873,46 @@
     // SA 통합: 부서 구분만, 판금·도장·IR 한 줄씩 3줄 (누르기·단계 색 없음, 사용자 요청 12/11)
     if (/^sa\//.test(state.key)) {
       const parts = String(text).split(/(?=\[(?:판금|도장|IR)\])/).map(x => x.trim()).filter(Boolean);
-      if (parts.length < 2) { f.append(deptText(text, '')); return f; }
-      parts.forEach(p => f.append(el('span', { class: 'wl' }, [deptText(p, '')])));
+      const ex = extrasOf(d, key);
+      const seen = new Set();
+      const lines = parts.map(p => { const m = /^\[(판금|도장|IR)\]/.exec(p); if (m) seen.add(m[1]); return [p, m && m[1]]; });
+      Object.keys(ex).forEach(dp => { if (!seen.has(dp)) lines.push(['[' + dp + ']', dp]); });
+      if (lines.length < 2 && !(lines[0] && lines[0][1] && ex[lines[0][1]])) { f.append(deptText(text, '')); return f; }
+      lines.forEach(([p, dp]) => f.append(el('span', { class: 'wl' }, [deptText(p, ''), dp ? extraTag(dp, ex[dp]) : null])));
       return f;
     }
     // Car Stock: '[판금] … [도장] … [IR] …' 부서마다 그 부서 저장처로
+    const ex = extrasOf(d, key);
     let dept = '';
     String(text).split(/(\[(?:판금|도장|IR)\])/).forEach(part => {
       if (!part) return;
       const m = /^\[(판금|도장|IR)\]$/.exec(part);
       if (m) { dept = m[1]; const sp = el('span', { class: 'dept', text: part }); sp.style.color = DEPT[dept]; f.append(sp); return; }
       const st = dept && storeOf(d, dept);
-      if (st && key && part.trim()) itemSpans(f, part, dept, st, key, /^sa\//.test(state.key));
+      if (st && key && part.trim()) itemSpans(f, part, dept, st, key);
       else f.append(deptText(part, dept ? DEPT[dept] : ''));
+      if (dept) { f.append(extraTag(dept, ex[dept])); delete ex[dept]; }
     });
+    Object.keys(ex).forEach(dp => { const sp = el('span', { class: 'dept', text: ' [' + dp + ']' }); sp.style.color = DEPT[dp]; f.append(sp, extraTag(dp, ex[dp])); });
     return f;
+  }
+  // 판금·도장·IR 탭 '추가'(추가작업·작업내용2)에 사이트에서 적은 글 → 다른 화면에도 '추가: …' (사용자 요청 12/11)
+  function extrasOf(d, key) {
+    const out = {};
+    if (!key || !d.deptStores) return out;
+    Object.entries(d.deptStores).forEach(([dp, st]) => {
+      const car = st && st.vals && st.vals[key];
+      if (!car) return;
+      const v = Object.keys(car).filter(c => /^(작업내용2|추가작업)/.test(c)).map(c => String(car[c].v || '').trim()).filter(Boolean).join(' / ');
+      if (v) out[dp] = v;
+    });
+    return out;
+  }
+  function extraTag(dp, v) {
+    if (!v) return null;
+    const sp = el('span', { class: 'xtra', text: '추가: ' + v.replace(/\n+/g, ' / ') });
+    sp.style.setProperty('--dc', DEPT[dp]);
+    return sp;
   }
   let markChain = Promise.resolve();
   let flowTimer = 0;
@@ -937,9 +963,10 @@
     if (!d.ok) return d;
     const out = await withInputs(bk, name, d);
     // SA 통합·Car Stock 등: 작업내용 항목 표시는 판금·도장·IR 탭 저장처를 같이 씀 (사용자 요청 12/11)
-    if (!(bk === 'bp' && /^(판금|도장|IR)$/.test(name)) && headOf(out).head.some(h => /^작업내용/.test(h))) {
+    if (headOf(out).head.some(h => /^작업내용/.test(h))) {
       const ds = {};
-      await Promise.all(['판금', '도장', 'IR'].map(async dept => {
+      const me = bk === 'bp' && /^(판금|도장|IR)$/.test(name) ? name : '';
+      await Promise.all(['판금', '도장', 'IR'].filter(x => x !== me).map(async dept => {
         try {
           const r = await fetch('/api/input?book=bp&tab=' + encodeURIComponent(dept), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
           const j = await r.json();
