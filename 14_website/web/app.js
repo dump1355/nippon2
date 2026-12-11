@@ -21,7 +21,7 @@
     sheet_bad: '시트 응답이 이상함 (시트 쪽 web_tab 기능을 아직 안 올렸을 수 있음)',
   };
 
-  const state = { key: DEFAULT, open: loadOpen(), tab: null, query: '', tabs: {}, lists: [], filters: {}, sort: null };
+  const state = { key: DEFAULT, open: loadOpen(), tab: null, query: '', tabs: {}, lists: [], filters: {}, sort: null, expandAll: false, opened: new Set(), chooserOpen: null };
   const memo = new Map(); // 1분 동안 같은 탭은 다시 묻지 않음
 
   // ---- 데이터 ----
@@ -109,6 +109,8 @@
   // ---- 탭 화면: 위 현황은 카드·작은 표로, 아래 목록은 읽기 쉬운 표로 ----
   // 시트 칸 모양을 그대로 따라 하지 않고, 받은 글자·색을 다시 정리해서 보여 줌.
   const txt = v => String(v == null ? '' : v).trim();
+  // 화면에 보일 글자: '세차방 완료' 같은 말은 '작업완료'로 (사용자 요청 12/11). 데이터·검색은 그대로.
+  const disp = v => String(v).replace(/세차방\s*완료/g, '작업완료').replace(/세차방\s*전/g, '작업완료 전').replace(/\s*\(세차방\)/g, '').replace(/^세차방$/, '작업완료');
   const isCheck = v => v === 'TRUE' || v === 'FALSE';
   function lum(hex) {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
@@ -174,7 +176,7 @@
         const valueAt = (row, l) => { for (let c = l.c; c < l.c + l.w; c++) { const v = txt(d.rows[row][c]); if (v) return { v, st: sty(d, row, c) }; } return null; };
         const rows = vals.filter(row => g.some(l => valueAt(row, l)));
         if (rows.length <= 1) {
-          const items = g.map(l => ({ label: l.text, acc: l.bg, value: rows.length ? valueAt(rows[0], l) : null }));
+          const items = g.map(l => ({ label: disp(l.text), acc: l.bg, value: rows.length ? valueAt(rows[0], l) : null }));
           // 첫 칸이 '줄 이름'(숫자 없는 값)이고 나머지가 숫자면 → 카드가 아니라 묶음 제목으로
           let title = '';
           const hasNum = it => it.value && /\d/.test(it.value.v);
@@ -184,7 +186,7 @@
           }
           out.blocks.push({ type: 'cards', title, items });
         } else {
-          out.blocks.push({ type: 'mini', head: g.map(l => l.text), acc: g[0].bg,
+          out.blocks.push({ type: 'mini', head: g.map(l => disp(l.text)), acc: g[0].bg,
             rows: rows.map(row => ({ total: /^(전체|합계)$/.test(txt(d.rows[row][g[0].c])), cells: g.map(l => { const x = valueAt(row, l); return x ? x.v : ''; }) })) });
         }
       });
@@ -199,6 +201,7 @@
     return out;
   }
   function addChip(out, v, st) {
+    v = disp(v);
     if (isCheck(v) || v.startsWith('←')) return;
     if (/^갱신|\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2}/.test(v) && v.length <= 40) { out.chips.push({ meta: true, text: v }); return; }
     if (v.length > 40) { out.notes.push(v); return; }
@@ -216,7 +219,7 @@
     const groups = [];
     let cur = null;
     for (let c = 0; c < ncol; c++) {
-      const name = txt(head[c]).replace(/\s*\n\s*/g, ' ');
+      const name = disp(txt(head[c]).replace(/\s*\n\s*/g, ' '));
       const vals = colVals(c);
       if (!name && !vals.length) { cur = null; continue; } // 빈 칸 = 표 사이 구분
       if (!cur) { cur = { cols: [] }; groups.push(cur); }
@@ -315,7 +318,7 @@
   function card(book, it) {
     const open = /▶\s*탭\s*열기/.test(it.label);
     const label = it.label.replace(/\s*▶.*$/, '');
-    const lines = it.value ? it.value.v.split('\n') : ['-'];
+    const lines = it.value ? disp(it.value.v).split('\n') : ['-'];
     const big = lines[0];
     const textish = big.length > 9 && !/^[\d,.]+/.test(big);
     const tabOk = open && (state.tabs[book] || []).some(t => t.name === label);
@@ -331,7 +334,7 @@
   function miniTable(bk) {
     const t = el('table');
     t.append(el('thead', null, [el('tr', null, bk.head.map(h => el('th', { text: h })))]));
-    t.append(el('tbody', null, bk.rows.map(r => el('tr', { class: r.total ? 'total' : null }, r.cells.map(v => el('td', { text: v }))))));
+    t.append(el('tbody', null, bk.rows.map(r => el('tr', { class: r.total ? 'total' : null }, r.cells.map(v => el('td', { text: disp(v) }))))));
     return el('div', { class: 'mini', style: 'border-top:3px solid ' + (bk.acc || 'var(--line)') }, [t]);
   }
 
@@ -353,6 +356,10 @@
         el('span', { class: 'count', text: rows.length === g.rows.length ? g.rows.length + '줄' : g.rows.length + '줄 중 ' + rows.length + '줄' }),
       ];
       if (g.facets.length) headKids.push(el('div', { class: 'filters' }, facetChips(d, g, gi, pre)));
+      headKids.push(el('div', { class: 'tools' }, [
+        el('button', { class: 'fchip', type: 'button', text: state.expandAll ? '모두 접기' : '모두 펼치기', onclick: () => { state.expandAll = !state.expandAll; state.opened.clear(); drawLists(); } }),
+        colChooser(g, gi),
+      ]));
       return el('section', { class: 'panel' }, [el('div', { class: 'list-head' }, headKids), listTable(d, g, gi, rows)]);
     }));
     fitSubs();
@@ -386,7 +393,7 @@
       const pick = v => { f[col.c] = f[col.c] === v ? '' : v; drawLists(); };
       out.push(el('button', { class: 'fchip' + (f[col.c] ? '' : ' on'), type: 'button', onclick: () => pick(''), text: col.name + ' 전체' }));
       [...cnt.entries()].forEach(([v, n]) => out.push(el('button', { class: 'fchip' + (f[col.c] === v ? ' on' : ''), type: 'button', 'aria-pressed': String(f[col.c] === v), onclick: () => pick(v) },
-        [document.createTextNode(v), el('span', { text: String(n) })])));
+        [toneOf(v) ? el('i', { class: 'fdot', style: 'background:' + toneOf(v)[1], 'aria-hidden': 'true' }) : null, document.createTextNode(disp(v)), el('span', { text: String(n) })])));
     });
     return out;
   }
@@ -397,10 +404,11 @@
     let room = phone ? Infinity : Math.max(600, (document.getElementById('lists') || document.body).clientWidth - 2);
     const checks = g.mergeChecks ? g.cols.filter(c => c.check) : [];
     if (checks.length) room -= 140;
+    const pick = pickedCols(g, gi);
     const shown = [], longs = [];
     g.cols.forEach(col => {
       if (g.mergeChecks && col.check) return;
-      if (col.long) { longs.push(col); return; }
+      if (col !== g.lead && !pick.has(col.name)) { longs.push(col); return; }
       if (col === g.lead || (col.w <= room && !(g.limit != null && shown.length >= g.limit))) { shown.push(col); room -= col.w; } else { longs.push(col); room = -1; }
     });
     g.shownN = shown.length;
@@ -411,6 +419,7 @@
       s && s.c === col.c ? el('span', { class: 'sort', text: s.dir > 0 ? '▲' : '▼' }) : null,
     ]));
     if (checks.length) ths.push(el('th', { scope: 'col', text: '표시' }));
+    ths.push(el('th', { class: 'more', 'aria-label': '자세히' }));
     const table = el('table', { class: 'tbl' }, [el('thead', null, [el('tr', null, ths)])]);
     const ncols = ths.length;
     rows.forEach(r => {
@@ -420,10 +429,18 @@
         tds.push(el('td', { 'data-label': '표시', class: on.length ? null : 'blank' }, on.map(c => el('span', { class: 'tag ' + tagTone(c.name), text: c.name }))));
       }
       const subs = longs.map(col => [col.name, txt(d.rows[r][col.c])]).filter(x => x[1] && x[1] !== 'FALSE').map(([k, v]) => [k, v === 'TRUE' ? '✔' : v]);
-      const tb = el('tbody', { class: subs.length ? 'has-sub' : null }, [el('tr', { class: 'rec' }, tds)]);
+      const key = r + '';
+      const open = state.expandAll || state.opened.has(key);
+      tds.push(el('td', { class: 'more' }, subs.length ? [el('span', { class: 'chev', text: open ? '접기 ▴' : '자세히 ▾' })] : []));
+      const tb = el('tbody', { class: (subs.length ? 'has-sub' : '') + (open && subs.length ? ' open' : '') || null }, [el('tr', { class: 'rec', onclick: subs.length ? e => {
+        if (e.target.closest('a')) return;
+        if (state.opened.has(key)) state.opened.delete(key); else state.opened.add(key);
+        const now = tb.classList.toggle('open');
+        tb.querySelector('.chev').textContent = now ? '접기 ▴' : '자세히 ▾';
+      } : null }, tds)]);
       if (subs.length) {
         tb.append(el('tr', { class: 'sub' }, [el('td', { colspan: String(ncols) }, [el('div', { class: 'longs' },
-          subs.map(([k, v]) => el('div', null, [el('b', { text: k }), document.createTextNode(v)])))])]));
+          subs.map(([k, v]) => el('div', null, [el('b', { text: k }), el('span', { text: disp(v) })])))])]));
       }
       table.append(tb);
     });
@@ -436,6 +453,47 @@
   let rz = 0;
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { (state.lists || []).forEach(g => { g.limit = null; }); drawLists(); }, 150); });
   const textW = s => { let w = 0; for (const ch of s) w += /[가-힣]/.test(ch) ? 13.6 : /[A-Z0-9]/.test(ch) ? 8.4 : 7; return w; };
+  // 목록 첫 줄에 보일 칸: 사용자가 고른 칸(이 기기에 기억) 또는 기본 핵심 칸
+  const KEY_COLS = /^(구역|RO번호|담당SA|RO상태|모델\/컬러|작업진행현황|작업상세진행현황|BP 진행|체류일수|숙박일|입고|출고|작업상태|SP |부서|작업자|작업중|오늘 작업완료|판금$|도장$|IR$|동시작업|작업완료$|F\/L 남은시간|함께 작업|현재위치|가정산|다시 보이기|처음 취소)/;
+  const colKey = gi => 'bp.cols:' + state.key + ':' + gi;
+  function pickedCols(g, gi) {
+    try { const v = JSON.parse(localStorage.getItem(colKey(gi)) || 'null'); if (Array.isArray(v)) return new Set(v); } catch (e) { /* 무시 */ }
+    const cand = g.cols.filter(c => !c.long && !(g.mergeChecks && c.check));
+    if (cand.length <= 8) return new Set(cand.map(c => c.name));
+    return new Set(cand.filter(c => KEY_COLS.test(c.name)).slice(0, 10).map(c => c.name));
+  }
+  function colChooser(g, gi) {
+    const pick = pickedCols(g, gi);
+    const save = () => { try { localStorage.setItem(colKey(gi), JSON.stringify([...pick])); } catch (e) { /* 무시 */ } g.limit = null; drawLists(); };
+    const box = el('details', { class: 'chooser' }, [el('summary', { class: 'fchip', text: '보이는 칸 고르기' })]);
+    const list = el('div', { class: 'chooser-list' });
+    g.cols.filter(c => c !== g.lead && !(g.mergeChecks && c.check)).forEach(c => {
+      list.append(el('label', null, [el('input', { type: 'checkbox', checked: pick.has(c.name), onchange: e => { if (e.target.checked) pick.add(c.name); else pick.delete(c.name); save(); } }), document.createTextNode(' ' + c.name)]));
+    });
+    list.append(el('button', { class: 'fchip', type: 'button', text: '기본으로', onclick: () => { try { localStorage.removeItem(colKey(gi)); } catch (e) { /* 무시 */ } g.limit = null; drawLists(); } }));
+    box.append(list);
+    if (state.chooserOpen === gi) box.open = true;
+    box.addEventListener('toggle', () => { state.chooserOpen = box.open ? gi : null; });
+    return box;
+  }
+  // 작업 단계마다 고정 색 (사용자 요청 12/11: 각 작업마다 색 다르게)
+  const TONES = [
+    [/^(작업완료|완료|광택완료|출고완료)/, '#E3F5E9', '#17663A'],
+    [/^(취소|RO취소)/, '#FDECEC', '#B42318'],
+    [/^부품/, '#FDECEC', '#B42318'],
+    [/^금일입고/, '#E0EEFF', '#0B4F9C'],
+    [/^판금/, '#DCEBFF', '#0F5AB0'],
+    [/^도장/, '#FFEBD6', '#B54708'],
+    [/^IR/, '#EFE7FB', '#5B2A9E'],
+    [/^선마감/, '#FBE7F3', '#A3195B'],
+    [/^세차/, '#DDF4F1', '#0F766E'],
+    [/^(작업\s?중|정비시작|진행)/, '#FFF4D6', '#8A5A00'],
+    [/^하지/, '#FFF1E0', '#9A4A00'],
+    [/^(작업대기|대기)/, '#EEF2F6', '#4A5563'],
+    [/^사고정비/, '#E8EDF3', '#334155'],
+    [/^상담/, '#E6F0F8', '#004C86'],
+  ];
+  const toneOf = v => { const t = TONES.find(([re]) => re.test(v)); return t ? [t[1], t[2]] : null; };
   const tagTone = n => /F\/L|취소/.test(n) ? 't0' : /XEV/.test(n) ? 't1' : /완료/.test(n) ? 't2' : /Recall|리콜/.test(n) ? 't3' : '';
   function listCell(d, r, col, lead) {
     const raw = txt(d.rows[r][col.c]);
@@ -445,9 +503,11 @@
     if (!raw) return td;
     if (col.check) { if (raw === 'TRUE') td.append(el('span', { class: 'chk', text: '✔', 'aria-label': '체크됨' })); else td.classList.add('blank'); return td; }
     if (PLATE.test(raw)) { td.append(el('a', { class: 'plate', href: '#car/' + encodeURIComponent(raw.replace(/\s+/g, '')), text: raw })); return td; }
+    const tone = raw.length <= 16 && !raw.includes('\n') ? toneOf(disp(raw)) : null;
+    if (tone) { td.append(el('span', { class: 'pill', style: 'background:' + tone[0] + ';color:' + tone[1], text: disp(raw) })); return td; }
     const colored = !plainBg(bg) && !col.commonBg.has(bg);
-    if (colored) { td.append(el('span', { class: 'pill', style: 'background:' + bg + ';color:' + (fg || '#262626'), text: raw })); return td; }
-    td.textContent = raw;
+    if (colored) { td.append(el('span', { class: 'pill', style: 'background:' + bg + ';color:' + (fg || '#262626'), text: disp(raw) })); return td; }
+    td.textContent = disp(raw);
     if (fg && lum(fg) > 0.12 && lum(fg) < 0.75 && !/^#(000000|212838|263338|262626)$/i.test(fg) && Math.abs(parseInt(fg.slice(1, 3), 16) - parseInt(fg.slice(5, 7), 16)) > 60) td.style.color = fg;
     if (String(bold) === '1' && !lead) td.style.fontWeight = '500';
     return td;
@@ -535,7 +595,7 @@
     }
     const book = BOOKS.some(b => b.id === hash[0]) ? hash[0] : null;
     const key = book && hash[1] ? book + '/' + hash.slice(1).join('/') : DEFAULT;
-    if (state.key !== key) { state.query = ''; state.sort = null; }
+    if (state.key !== key) { state.query = ''; state.sort = null; state.opened.clear(); state.expandAll = false; state.chooserOpen = null; }
     state.key = key;
     const [bk, ...rest] = key.split('/');
     const name = rest.join('/');

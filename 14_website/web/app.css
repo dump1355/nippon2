@@ -99,6 +99,8 @@ a.card:hover{border-color:#C5CDD6;box-shadow:0 2px 8px rgba(15,23,42,.06);color:
 .list-head h2{font-size:15px}
 .count{font-size:12.5px;color:var(--mute)}
 .filters{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.filters + .tools{margin-left:0}
+.list-head .tools:only-of-type{margin-left:auto}
 .fchip{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink2);cursor:pointer;min-height:30px}
 .fchip span{color:var(--mute);margin-left:4px}
 .fchip.on{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -112,13 +114,30 @@ a.card:hover{border-color:#C5CDD6;box-shadow:0 2px 8px rgba(15,23,42,.06);color:
 .tbl th:hover{color:var(--ink)}
 .tbl th .acc{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .tbl th .sort{color:var(--blue);margin-left:4px}
-.tbl td{padding:10px 12px;vertical-align:top;border-bottom:1px solid var(--line2)}
-.tbl tbody:hover td{background:#FAFCFE}
-.tbl tbody.has-sub tr.rec td{border-bottom:0;padding-bottom:4px}
+.tbl th{border-right:1px solid var(--line)}
+.tbl td{padding:9px 12px;vertical-align:top;border-bottom:1px solid #DDE3EA;border-right:1px solid var(--line2)}
+.tbl th:last-child,.tbl td:last-child{border-right:0}
+.tbl tbody:nth-of-type(even) tr.rec td{background:#F8FAFC}
+.tbl tbody:hover tr.rec td{background:#EEF5FB}
+.tbl tbody.has-sub tr.rec{cursor:pointer}
+.tbl tr.sub{display:none}
+.tbl tbody.open tr.rec td{background:#EEF5FB;border-bottom-color:transparent}
+.tbl tbody.open tr.sub{display:table-row}
+.tbl tbody.open tr.sub td{background:#F6FAFD;border-bottom:2px solid #C9D9E8}
+.tbl th.more,.tbl td.more{width:1%;white-space:nowrap;text-align:right}
+.chev{font-size:12px;color:var(--blue);font-weight:500}
+.tools{display:flex;gap:6px;align-items:center}
+.chooser{position:relative}
+.chooser summary{list-style:none;display:inline-flex;align-items:center}
+.chooser summary::-webkit-details-marker{display:none}
+.chooser-list{position:absolute;right:0;top:36px;z-index:5;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.12);padding:10px 12px;display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));gap:4px 14px;width:max-content;max-width:min(520px,90vw)}
+.chooser-list label{font-size:13px;display:flex;align-items:center;gap:6px;padding:3px 0;cursor:pointer}
+.chooser-list button{grid-column:1/-1;justify-self:start;margin-top:6px}
+.fdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}
 .tbl td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tbl td.nowrap{white-space:nowrap}
 .tbl td.multi{white-space:pre-line}
-.tbl tr.sub td{color:var(--ink2);font-size:13px;padding-top:2px;padding-bottom:12px}
+.tbl tr.sub td{color:var(--ink);font-size:13px;padding:12px 14px 14px}
 .plate{font-weight:700;color:var(--ink);white-space:nowrap;border-bottom:1.5px solid rgba(1,102,177,.35)}
 .plate:hover{color:var(--blue)}
 .pill{display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:6px;font-size:12.5px;font-weight:500;line-height:1.5}
@@ -129,9 +148,9 @@ a.card:hover{border-color:#C5CDD6;box-shadow:0 2px 8px rgba(15,23,42,.06);color:
 .tag.t2{background:#EAF6EE;color:#17663A}
 .tag.t3{background:#F3EDFB;color:#5B2A9E}
 .chk{color:#1E9E5A;font-weight:700}
-.longs{position:sticky;left:12px;width:var(--vw,100%);display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 24px}
-.longs div{min-width:0;white-space:pre-line}
-.longs b{font-weight:500;color:var(--mute);font-size:12px;margin-right:6px}
+.longs{position:sticky;left:14px;width:var(--vw,100%);display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.longs div{min-width:0;white-space:pre-line;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.longs b{display:block;font-weight:500;color:var(--mute);font-size:11.5px;margin-bottom:2px}
 .empty{padding:28px;text-align:center;color:var(--mute)}
 
 /* 설정 같은 이름-값 탭 */
@@ -184,6 +203,12 @@ a.card:hover{border-color:#C5CDD6;box-shadow:0 2px 8px rgba(15,23,42,.06);color:
   .tbl tr.rec td.lead::before{display:none}
   .tbl tr.rec td.blank{display:none}
   .tbl tr.sub td{padding-top:10px!important}
+  .tbl tbody.open tr.sub{display:block}
+  .tbl tbody:nth-of-type(even) tr.rec td,.tbl tbody:hover tr.rec td,.tbl tbody.open tr.rec td{background:transparent}
+  .tbl tbody:nth-of-type(even){background:#F8FAFC}
+  .tbl tbody.open{background:#EEF5FB}
+  .tbl tr.rec td.more{grid-column:1/-1;text-align:left}
+  .chooser-list{left:0;right:auto;grid-template-columns:1fr 1fr}
   .kv{grid-template-columns:1fr}
   .kv dt{border-bottom:0;padding-bottom:0}
 }
