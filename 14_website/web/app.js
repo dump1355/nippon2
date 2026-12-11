@@ -255,7 +255,7 @@
         rows.forEach(r => { if (txt(d.rows[r][col.c])) { const bg = sty(d, r, col.c)[0]; cnt[bg] = (cnt[bg] || 0) + 1; } });
         col.commonBg = new Set(Object.keys(cnt).filter(k => cnt[k] > v.length * 0.5));
         const distinct = new Set(v);
-        col.facet = !col.check && !col.num && distinct.size >= 2 && distinct.size <= 10 && distinct.size <= v.length * 0.6 && max <= 12 && v.length >= 4;
+        col.facet = col.name === '공정' && v.length > 0 || !col.check && !col.num && distinct.size >= 2 && distinct.size <= 10 && distinct.size <= v.length * 0.6 && max <= 12 && v.length >= 4;
       });
       const checks = g.cols.filter(c => c.check);
       g.mergeChecks = checks.length >= 2;
@@ -372,7 +372,7 @@
       let rows = g.rows.filter(r => !q || g.cols.some(col => txt(d.rows[r][col.c]).toLowerCase().replace(/\s+/g, '').includes(q)));
       const f = state.filters[gi] || {};
       const pre = rows;
-      rows = rows.filter(r => g.facets.every(col => !f[col.c] || txt(d.rows[r][col.c]) === f[col.c]));
+      rows = rows.filter(r => g.facets.every(col => !f[col.c] || (f[col.c][0] === '^' ? txt(d.rows[r][col.c]).startsWith(f[col.c].slice(1)) : txt(d.rows[r][col.c]) === f[col.c])));
       const s = state.sort && state.sort.gi === gi ? state.sort : null;
       if (s) rows = rows.slice().sort((a, b) => cmp(txt(d.rows[a][s.c]), txt(d.rows[b][s.c])) * s.dir);
       const headKids = [
@@ -418,6 +418,16 @@
       rows.forEach(r => { const v = txt(d.rows[r][col.c]); if (v) cnt.set(v, (cnt.get(v) || 0) + 1); });
       const pick = v => { f[col.c] = f[col.c] === v ? '' : v; drawLists(); };
       out.push(el('button', { class: 'fchip' + (f[col.c] ? '' : ' on'), type: 'button', onclick: () => pick(''), text: col.name + ' 전체' }));
+      // 도장 탭 '공정': 하도·상도·광택은 '공정 전체' 바로 옆에 늘 보이게 (0대여도, 사용자 요청 12/11)
+      if (col.name === '공정' && tabDeptName() === '도장') {
+        ['하도', '상도', '광택'].forEach(name => {
+          const key = '^' + name;
+          const n = [...cnt.entries()].filter(([v]) => v.startsWith(name)).reduce((a, [, c]) => a + c, 0);
+          out.push(el('button', { class: 'fchip paint' + (f[col.c] === key ? ' on' : ''), type: 'button', 'aria-pressed': String(f[col.c] === key), onclick: () => pick(key) },
+            [el('i', { class: 'fdot', style: 'background:#B54708', 'aria-hidden': 'true' }), document.createTextNode(name), el('span', { text: String(n) })]));
+          [...cnt.keys()].filter(v => v.startsWith(name)).forEach(v => cnt.delete(v));
+        });
+      }
       [...cnt.entries()].forEach(([v, n]) => out.push(el('button', { class: 'fchip' + (f[col.c] === v ? ' on' : ''), type: 'button', 'aria-pressed': String(f[col.c] === v), onclick: () => pick(v) },
         [toneOf(v) ? el('i', { class: 'fdot', style: 'background:' + toneOf(v)[1], 'aria-hidden': 'true' }) : null, document.createTextNode(disp(v)), el('span', { text: String(n) })])));
     });
@@ -745,6 +755,7 @@
     // 이 칸에 이미 쓰인 짧은 값들을 골라 넣기 쉽게
     const seen = new Map();
     for (let i = t.H + 1; i < d.rows.length; i++) { const v = txt(d.rows[i][col.c]).trim(); if (v && v.length <= 12 && !v.includes('\n')) seen.set(v, (seen.get(v) || 0) + 1); }
+    if (/^작업상태/.test(col.name) && tabDeptName() === '도장') ['하도', '상도', '광택', '광택완료', '도장대기', '부품대기'].forEach((v, i) => seen.set(v, 1000 - i));
     const picks = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([v]) => el('button', { type: 'button', class: 'fchip', text: v, onclick: () => { area.value = v; area.focus(); } }));
     const close = () => { back.remove(); document.removeEventListener('keydown', esc); };
     const esc = e => { if (e.key === 'Escape') close(); };
@@ -764,6 +775,7 @@
       state.tab = applyInputs(d.inputBase, res.values || {}, d.inputWhere.book, d.inputWhere.tab);
       drawLists();
       toast(plate + ' ' + col.name + (value === null ? ' → 시트 값으로 되돌림' : ' 저장했습니다'));
+      if (/^작업상태/.test(col.name) && tabDeptName() === '도장') refreshFlow(); // 하도·상도·광택 → 공정 칸도 바로
     };
     const save = el('button', { type: 'button', class: 'btn primary', text: '저장', onclick: () => send(area.value.trim()) });
     const cancel = el('button', { type: 'button', class: 'btn', text: '취소', onclick: close });
@@ -855,6 +867,15 @@
     const car = Object.assign({}, d.inputVals[key]);
     if (value) car[MARK] = { v: value, at: new Date().toISOString() }; else delete car[MARK];
     d.inputVals = Object.assign({}, d.inputVals, { [key]: car });
+  }
+  // 공정 칸 다시 계산해서 다시 그림 (화면 위치는 그대로)
+  async function refreshFlow() {
+    const key = state.key, [bk, ...rest] = key.split('/');
+    const nd = await loadTab(bk, rest.join('/'));
+    if (!nd.ok || state.key !== key) return;
+    state.tab = nd;
+    state.lists = parseLists(nd, Math.max(0, (nd.frozen || 1) - 1));
+    drawLists();
   }
   function toast(text) {
     const t = el('div', { class: 'toast', role: 'status', text });

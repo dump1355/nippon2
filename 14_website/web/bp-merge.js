@@ -176,8 +176,9 @@
     // 도장 안 순서: 하도(하지) → 상도(도장중) → 광택 (도장 탭 작업상태 기준, 사용자 요청 12/11)
     const sub = /하지|하도/.test(ps) ? 0 : /도장중|상도/.test(ps) ? 1 : /광택/.test(ps) && !/광택완료/.test(ps) ? 2 : -1;
     const SUB = ['하도', '상도', '광택'];
-    const paintDone = !needPaint || A === '작업완료' || /광택완료/.test(ps) || (lastD === '도장' && lastDone)
-      || (!paintOn && (lastD === '판금' || lastD === '사고정비') && A === '작업완료');
+    // 도장 탭에 하도·상도·광택이 적혀 있으면 그 값을 믿음(사람이 적은 값). 없으면 DMS 기준
+    const paintDone = !needPaint || /광택완료/.test(ps) || sub < 0 && (A === '작업완료' || (lastD === '도장' && lastDone)
+      || (!paintOn && (lastD === '판금' || lastD === '사고정비') && A === '작업완료'));
     if (x.washed) { idx = 5; label = both ? '완료' : !x.gajung ? '출고·가정산 대기' : '인보이스 대기'; if (both) idx = 6; }
     else if (!paintDone) {
       if (paintOn) {
