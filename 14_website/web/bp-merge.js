@@ -280,6 +280,12 @@
     d.flow.forEach((f, i) => { if (map.has(i)) out.flow.set(map.get(i), f); });
     recount(out, t);
     markToday(out, t);
+    // Car Stock통합 위 '전체' 카드(이름 칸 아래 줄이 숫자)도 목록 대수로
+    const body = out.rows.length - t.H - 1;
+    for (let r = 0; r + 1 < t.H; r++) {
+      const c = out.rows[r].findIndex(v => /^전체\s*\(/.test(String(v || '')));
+      if (c >= 0 && /^\d+대$/.test(String(out.rows[r + 1][c] || '').trim())) { out.rows[r + 1] = out.rows[r + 1].slice(); out.rows[r + 1][c] = body + '대'; }
+    }
     out.siteNote = (d.siteNote ? d.siteNote + ' ' : '') + '세차까지 끝난 ' + gone + '대(출고·가정산·인보이스 대기)는 \'출고·정산 대기\' 메뉴로 옮겼습니다.';
     return out;
   }

@@ -436,7 +436,7 @@
     g.cols.forEach(col => {
       if (g.mergeChecks && col.check) return;
       if (col === work2Col) return;
-      if (work2Col && /^작업내용$/.test(col.name)) { longs.push(col); return; } // 넓은 화면에서도 작업내용은 아래 줄(눌러서 표시)로
+      if (/^작업내용$/.test(col.name)) { longs.push(col); return; } // 넓은 화면에서도 작업내용은 칸이 아니라 아래 한 줄로 (좁은 칸에 길게 접히지 않게)
       if (col !== g.lead && col.name !== '공정' && !pick.has(col.name)) { longs.push(col); return; }
       if (col === g.lead || (col.w <= room && !(g.limit != null && shown.length >= g.limit))) { shown.push(col); room -= col.w; } else { longs.push(col); room = -1; }
     });
