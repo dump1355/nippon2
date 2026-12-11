@@ -32,15 +32,19 @@
 - [x] 2일차 (12/11): 로그인(Access, 본인 gmail만). `/api/me`에서 로그인한 메일이 나오는 것 확인.
 - [x] 3일차 (12/11, 웹 쪽만): SA 화면 7개(현황판·통합목록·금일입고·작업중·선마감·세차·출고대기·담당SA별)와 차량 상세를 **실제 통합목록**에서 읽게 바꿈. DB(D1) 없이 서버가 시트 웹 앱(`action=web_list`, 읽기 전용 토큰)을 1분마다 읽음. 시트를 못 읽으면 예시 데이터 + 노란 띠에 이유. 실제면 초록 띠 '실제 시트 데이터 · 시트 갱신 …'.
   - [x] 시트 쪽 (12/11): 회사 PC에서 실제 코드를 새로 받아 백업(09_clasp\백업\sa_live_1211web) → 웹목록.js + doGet 한 줄 → clasp push → makeWebToken → SA 배포 @100(같은 주소). Cloudflare `SA_URL`·`SA_WEB_TOKEN` 비밀값은 사용자가 프로덕션·미리보기에 직접 넣음
-- [ ] 다음: 계양B/P 작업현황(Car Stock통합·DMS작업) 실제 연결, 카톡전달·기록 화면
+- [x] 3.5일차 (12/11, 사용자 요청 '시트에 있는 것을 다'): 화면을 새로 흉내 내지 않고 **두 시트의 보이는 탭을 시트 모양 그대로**(글자·배경색·글자색·굵기·병합·칸 너비·체크박스) 그림. 왼쪽 메뉴 = 시트 탭 목록(탭 색 점). 위 현황판(고정 행) 그대로, 칸 이름 줄은 내려도 고정. 검색은 고정 행 아래 줄만 거름. 차량번호를 누르면 차량 상세(통합목록 한 줄).
+  - 사용자 요청: IWS 관련 탭·칸은 가져오지 않음(이름에 IWS가 들어간 탭·칸 제외). 고객명·전화·연락처 칸도 제외.
+  - 시트 쪽: `10_SA통합입고리스트/apps_script/웹시트.js` + Code.js doGet 한 줄(`web_tab`). 계양B/P작업현황도 SA 스크립트가 openById로 대신 읽음 → 비밀값 추가 없음.
+  - [ ] 회사 PC에서 SA 스크립트에 올리기(실제 코드 새로 받아 백업 → 두 곳 추가 → push → 같은 배포 갱신)
+- [ ] 진짜 주소(keyang-bp.pages.dev) 반영은 사용자가 말할 때까지 하지 않음 (12/11 사용자 결정)
 
 ## 파일
 - `web/index.html` 화면 틀, `web/app.css` 모양, `web/app.js` 메뉴·검색·내려받기
 - `web/sa-data.js` 통합목록 → 화면 변환(칸은 머리글 이름으로 찾음). 목록에 보이는 칸은 `LIST_COLS`, 상세 묶음은 `CAR_GROUPS`. 엑셀 내려받기는 모든 칸.
-- `web/sample-data.js` 예시 데이터. 아직 실제 연결 안 된 화면(B/P 작업현황 등)과 시트를 못 읽을 때만 씀
-- `functions/api/sa-list.js` 통합목록 읽기(로그인 확인 → 시트 웹 앱 → 1분 재사용), `functions/api/me.js` 로그인 확인용, `functions/_lib/access.js` 로그인 토큰 검사
+- `functions/api/tab.js` 탭 목록·탭 내용(시트 모양 그대로, 1분 재사용) — `?book=sa|bp&tab=이름`
+- `functions/api/sa-list.js` 통합목록 읽기(차량 상세용)(로그인 확인 → 시트 웹 앱 → 1분 재사용), `functions/api/me.js` 로그인 확인용, `functions/_lib/access.js` 로그인 토큰 검사
 - 시험: `node tests/access_test.mjs`, `node tests/sa_data_test.mjs`
-- 메뉴 이름·순서 바꾸기: `app.js` 맨 위 `MENU`, SA 화면 제목은 `sa-data.js`의 `TITLES`
+- 메뉴는 시트의 보이는 탭 순서를 그대로 따름. 시트에서 탭을 숨기면 사이트에서도 빠짐. 못 읽을 때 쓰는 기본 목록은 `app.js` 맨 위 `BOOKS`
 - 되돌리기: 시트 쪽은 Code.js의 `web_list` 한 줄과 웹목록.js를 지우고 push, 스크립트 속성 WEB_TOKEN 삭제. 웹은 Cloudflare에서 이전 배포로 Rollback.
 
 ## 아직 사용자가 정할 것
