@@ -148,6 +148,7 @@ a.card:hover{border-color:#C5CDD6;box-shadow:0 2px 8px rgba(15,23,42,.06);color:
 .tbl tr.sub td{color:var(--ink);font-size:13px;padding:12px 14px 14px}
 .plate{font-weight:700;color:var(--ink);white-space:nowrap;border-bottom:1.5px solid rgba(1,102,177,.35)}
 .plate:hover{color:var(--blue)}
+.pill.today{margin-left:6px;font-size:11.5px;padding:1px 6px}
 .pill{display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:6px;font-size:12.5px;font-weight:500;line-height:1.5}
 .multi .pill{white-space:pre-line}
 .tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11.5px;font-weight:700;background:#EEF2F6;color:var(--ink2);margin:1px 4px 1px 0;white-space:nowrap}

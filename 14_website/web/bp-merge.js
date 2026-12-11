@@ -40,6 +40,7 @@
     d.rows = d.rows.filter((_, i) => keep[i]);
     d.st = d.st.filter((_, i) => keep[i]);
     d.merges = d.merges.filter(m => m[0] < d.frozen);
+    markToday(d, table(d));
     d.siteNote = '작업완료와 인보이스가 모두 끝난 ' + drop.size + '대는 \'완료\' 메뉴로 옮겨 보여 줍니다.';
     return d;
   }
@@ -84,6 +85,7 @@
       d.st.push(map.map(() => plain));
     });
     recount(d, t);
+    markToday(d, t);
     const bits = [];
     if (add.length) bits.push(dept + ' 탭에 없지만 인보이스까지 안 끝난 ' + dept + ' 작업 차 ' + add.length + '대를 Car Stock통합에서 덧붙였습니다(맨 아래).');
     if (removed) bits.push('작업완료·인보이스가 끝난 ' + removed + '대는 \'완료\' 메뉴로 옮겼습니다.');
@@ -122,6 +124,40 @@
     }
   }
 
+  // 금일입고 (사용자 요청 12/11: 부서 탭에도 SA처럼 '금일입고'): 입고일시가 오늘인 줄 번호를 d.today에 두고
+  // 위 숫자 줄('전체 N대'가 있는 줄)의 '오늘 출고' 뒤 빈칸에 '금일입고 N대'를 넣음
+  function isToday(v, now) {
+    const mm = String(now.getMonth() + 1).padStart(2, '0'), dd = String(now.getDate()).padStart(2, '0');
+    const m = /^(?:(\d{4})-)?(\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(String(v == null ? '' : v).trim());
+    return !!m && (!m[1] || +m[1] === now.getFullYear()) && String(m[2]).padStart(2, '0') === mm && String(m[3]).padStart(2, '0') === dd;
+  }
+  function markToday(d, t, today) {
+    const now = today || new Date();
+    const c = n => t.head.indexOf(norm(n));
+    const inCol = c('입고일시') >= 0 ? c('입고일시') : c('입고(차량접수)일시');
+    const plate = c('차량번호');
+    d.today = new Set();
+    if (inCol < 0) return d.today;
+    for (let r = t.H + 1; r < d.rows.length; r++) {
+      if (String(d.rows[r][plate] || '').trim() && isToday(d.rows[r][inCol], now)) d.today.add(r);
+    }
+    const label = '금일입고 ' + d.today.size + '대';
+    for (let r = 0; r < t.H; r++) {
+      const row = d.rows[r];
+      if (!row.some(v => /^전체\s*\d+대/.test(String(v)))) continue;
+      const have = row.findIndex(v => /^금일입고\s*\d+대/.test(String(v)));
+      if (have >= 0) { d.rows[r] = row.slice(); d.rows[r][have] = label; break; }
+      const covered = i => d.merges.some(m => r >= m[0] && r < m[0] + m[2] && i >= m[1] && i < m[1] + m[3]);
+      let last = -1;
+      row.forEach((v, i) => { if (/\d+대$/.test(String(v))) last = i; });
+      for (let i = last + 1; i < row.length; i++) {
+        if (String(row[i] == null ? '' : row[i]).trim() === '' && !covered(i)) { d.rows[r] = row.slice(); d.rows[r][i] = label; break; }
+      }
+      break;
+    }
+    return d.today;
+  }
+
   // '완료' 메뉴: Car Stock통합에서 작업완료 + 인보이스 둘 다 끝난 차, 인보이스 최근 순
   function invoiceKey(s) {
     const m = /인보이스\s*(\d{1,2})\/(\d{1,2})\s*(\d{1,2}):(\d{2})/.exec(String(s || ''));
@@ -148,5 +184,5 @@
     };
   }
 
-  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey, recount };
+  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey, recount, markToday, isToday };
 })(typeof window !== 'undefined' ? window : globalThis);

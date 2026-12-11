@@ -41,3 +41,21 @@ const hd = { H: 2, head: t2.rows[2].map(x => x.replace(/\s+/g, '')) };
 M.recount(t2, hd, new Date(2026, 11, 11));
 assert.deepEqual(t2.rows[1], ['전체 2대', '30일 넘음 1대', '오늘 출고 2대', '작업자 미입력 1대', 'F/L 1대']);
 console.log('recount ok');
+
+// 금일입고 표시
+{
+  const now = new Date(2026, 11, 11, 17, 0);
+  if (!BpMerge.isToday('12-11 10:40', now) || !BpMerge.isToday('2026-12-11 14:21', now)) throw new Error('isToday');
+  if (BpMerge.isToday('12-10 10:40', now) || BpMerge.isToday('2025-12-11 09:00', now) || BpMerge.isToday('', now)) throw new Error('isToday false');
+  const d = { frozen: 3, merges: [[1, 0, 1, 2]], rows: [
+    ['도장', '', '', ''],
+    ['전체 2대', '', '오늘 출고 1대', ''],
+    ['RO번호', '입고일시', '차량번호', '출고'],
+    ['RO1', '12-11 09:00', '12가3456', '12-12'],
+    ['RO2', '12-01 09:00', '34나5678', '12-11'],
+  ] };
+  const s = BpMerge.markToday(d, { H: 2, head: d.rows[2].map(v => v.replace(/\s+/g, '')) }, now);
+  if (s.size !== 1 || !s.has(3)) throw new Error('markToday rows');
+  if (d.rows[1][3] !== '금일입고 1대') throw new Error('chip ' + JSON.stringify(d.rows[1]));
+  console.log('today ok');
+}

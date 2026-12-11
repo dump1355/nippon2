@@ -557,7 +557,11 @@
     const td = el('td', { 'data-label': col.name, class: cls || null });
     if (!raw) return td;
     if (col.check) { if (raw === 'TRUE') td.append(el('span', { class: 'chk', text: '✔', 'aria-label': '체크됨' })); else td.classList.add('blank'); return td; }
-    if (PLATE.test(raw)) { td.append(el('a', { class: 'plate', href: '#car/' + encodeURIComponent(raw.replace(/\s+/g, '')), text: raw })); return td; }
+    if (PLATE.test(raw)) {
+      td.append(el('a', { class: 'plate', href: '#car/' + encodeURIComponent(raw.replace(/\s+/g, '')), text: raw }));
+      if (d.today && d.today.has(r)) td.append(el('span', { class: 'pill today', style: 'background:#E0EEFF;color:#0B4F9C', text: '금일입고' }));
+      return td;
+    }
     const tone = raw.length <= 16 && !raw.includes('\n') ? toneOf(disp(raw)) : null;
     if (tone) { td.append(el('span', { class: 'pill', style: 'background:' + tone[0] + ';color:' + tone[1], text: disp(raw) })); return td; }
     const colored = !plainBg(bg) && !col.commonBg.has(bg);
