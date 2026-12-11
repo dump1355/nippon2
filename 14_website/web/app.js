@@ -440,7 +440,7 @@
       } : null }, tds)]);
       if (subs.length) {
         tb.append(el('tr', { class: 'sub' }, [el('td', { colspan: String(ncols) }, [el('div', { class: 'longs' },
-          subs.map(([k, v]) => el('div', null, [el('b', { text: k }), el('span', { text: disp(v) })])))])]));
+          subs.map(([k, v]) => el('div', null, [el('b', { text: k, style: deptOfName(k) ? 'color:' + deptOfName(k) : null }), el('span', null, [deptText(disp(v), deptOfName(k))])])))])]));
       }
       table.append(tb);
     });
@@ -494,6 +494,23 @@
     [/^상담/, '#E6F0F8', '#004C86'],
   ];
   const toneOf = v => { const t = TONES.find(([re]) => re.test(v)); return t ? [t[1], t[2]] : null; };
+  // 판금·도장·IR 글자색 (사용자 요청 12/11)
+  const DEPT = { '판금': '#0F5AB0', '도장': '#C2560C', 'IR': '#6B2FB3' };
+  const deptOfName = n => { const m = /^(판금|도장|IR)/.exec(n || ''); return m ? DEPT[m[1]] : ''; };
+  // '[판금] … [도장] … [IR] …' 처럼 섞인 글은 부서마다 다른 색으로
+  function deptText(v, base) {
+    const f = document.createDocumentFragment();
+    let color = base || '';
+    String(v).split(/(\[(?:판금|도장|IR)\])/).forEach(part => {
+      if (!part) return;
+      const m = /^\[(판금|도장|IR)\]$/.exec(part);
+      if (m) color = DEPT[m[1]];
+      const sp = el('span', { text: part, class: m ? 'dept' : null });
+      if (color) sp.style.color = color;
+      f.append(color ? sp : document.createTextNode(part));
+    });
+    return f;
+  }
   const tagTone = n => /F\/L|취소/.test(n) ? 't0' : /XEV/.test(n) ? 't1' : /완료/.test(n) ? 't2' : /Recall|리콜/.test(n) ? 't3' : '';
   function listCell(d, r, col, lead) {
     const raw = txt(d.rows[r][col.c]);
@@ -507,8 +524,9 @@
     if (tone) { td.append(el('span', { class: 'pill', style: 'background:' + tone[0] + ';color:' + tone[1], text: disp(raw) })); return td; }
     const colored = !plainBg(bg) && !col.commonBg.has(bg);
     if (colored) { td.append(el('span', { class: 'pill', style: 'background:' + bg + ';color:' + (fg || '#262626'), text: disp(raw) })); return td; }
-    td.textContent = disp(raw);
-    if (fg && lum(fg) > 0.12 && lum(fg) < 0.75 && !/^#(000000|212838|263338|262626)$/i.test(fg) && Math.abs(parseInt(fg.slice(1, 3), 16) - parseInt(fg.slice(5, 7), 16)) > 60) td.style.color = fg;
+    const dc = deptOfName(col.name);
+    td.append(deptText(disp(raw), dc));
+    if (!dc && !/\[(판금|도장|IR)\]/.test(raw) && fg && lum(fg) > 0.12 && lum(fg) < 0.75 && !/^#(000000|212838|263338|262626)$/i.test(fg) && Math.abs(parseInt(fg.slice(1, 3), 16) - parseInt(fg.slice(5, 7), 16)) > 60) td.style.color = fg;
     if (String(bold) === '1' && !lead) td.style.fontWeight = '500';
     return td;
   }
@@ -537,7 +555,7 @@
   }
   function defList(pairs) {
     const dl = el('dl', { class: 'dl' });
-    pairs.forEach(([k, v]) => { dl.append(el('dt', { text: k }), el('dd', { text: String(v == null || v === '' ? '-' : v) })); });
+    pairs.forEach(([k, v]) => { const dc = deptOfName(k); dl.append(el('dt', { text: k, style: dc ? 'color:' + dc : null }), el('dd', null, [deptText(disp(String(v == null || v === '' ? '-' : v)), dc)])); });
     return dl;
   }
   function svgSearch() {
