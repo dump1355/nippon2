@@ -342,7 +342,7 @@
     ];
     const css = '--acc:' + (it.acc || '#9AA5B1');
     return tabOk ? el('a', { class: 'card', href: keyHref(book + '/' + label), style: css, title: label + ' 탭 열기' }, kids)
-      : el('div', { class: 'card', style: css }, kids);
+      : el('div', { class: 'card' + (big.length > 9 || label.length > 14 ? ' wide' : ''), style: css }, kids);
   }
   function miniTable(bk) {
     const t = el('table');
@@ -441,7 +441,10 @@
         const on = checks.filter(c => txt(d.rows[r][c.c]) === 'TRUE');
         tds.push(el('td', { 'data-label': '표시', class: on.length ? null : 'blank' }, on.map(c => el('span', { class: 'tag ' + tagTone(c.name), text: c.name }))));
       }
-      const subs = longs.map(col => [col.name, txt(d.rows[r][col.c])]).filter(x => x[1] && x[1] !== 'FALSE').map(([k, v]) => [k, v === 'TRUE' ? '✔' : v]);
+      // 작업내용은 접지 않고 늘 보이게, 판금·도장·IR 색으로 (사용자 요청 12/11)
+      const workCol = longs.find(c => /^작업내용$/.test(c.name));
+      const work = workCol ? txt(d.rows[r][workCol.c]) : '';
+      const subs = longs.filter(c => c !== workCol).map(col => [col.name, txt(d.rows[r][col.c])]).filter(x => x[1] && x[1] !== 'FALSE').map(([k, v]) => [k, v === 'TRUE' ? '✔' : v]);
       const key = r + '';
       const open = state.expandAll || state.opened.has(key);
       tds.push(el('td', { class: 'more' }, subs.length ? [el('span', { class: 'chev', text: open ? '접기 ▴' : '자세히 ▾' })] : []));
@@ -451,6 +454,7 @@
         const now = tb.classList.toggle('open');
         tb.querySelector('.chev').textContent = now ? '접기 ▴' : '자세히 ▾';
       } : null }, tds)]);
+      if (work) tb.append(el('tr', { class: 'work' }, [el('td', { colspan: String(ncols) }, [el('div', { class: 'work-line' }, [el('b', { text: '작업내용' }), el('span', null, [deptText(disp(work), tabDept())])])])]));
       if (subs.length) {
         tb.append(el('tr', { class: 'sub' }, [el('td', { colspan: String(ncols) }, [el('div', { class: 'longs' },
           subs.map(([k, v]) => el('div', null, [el('b', { text: k, style: deptOfName(k) ? 'color:' + deptOfName(k) : null }), el('span', null, [deptText(disp(v), deptOfName(k))])])))])]));
@@ -509,6 +513,7 @@
   const toneOf = v => { const t = TONES.find(([re]) => re.test(v)); return t ? [t[1], t[2]] : null; };
   // 판금·도장·IR 글자색 (사용자 요청 12/11)
   const DEPT = { '판금': '#0F5AB0', '도장': '#C2560C', 'IR': '#6B2FB3' };
+  const tabDept = () => { const m = /^bp\/(판금|도장|IR)$/.exec(state.key); return m ? DEPT[m[1]] : ''; };
   const deptOfName = n => { const m = /^(판금|도장|IR)/.exec(n || ''); return m ? DEPT[m[1]] : ''; };
   // '[판금] … [도장] … [IR] …' 처럼 섞인 글은 부서마다 다른 색으로
   function deptText(v, base) {
