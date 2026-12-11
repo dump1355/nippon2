@@ -317,3 +317,14 @@ td.inp:hover,span.inp:hover{background:#F2F8FE}
 .flow .fs.skip{border-style:dashed;border-color:#D5DCE3;background:transparent}
 .flow .fsub{display:inline-flex;gap:1px;padding:0 2px;border-radius:6px;background:#FFF1E3}
 .flow .fs.sm{width:7px;height:7px;margin-top:1px}
+/* 도장 항목 단계: 하도 → 상도 → 광택 → 완료 (12/11) */
+.witem.p1,.witem.p2,.witem.p3{font-weight:700}
+.witem.p1{background:#E8EEF9;color:#1C4E9E}
+.witem.p2{background:#FFE7A3;color:#7A4B00}
+.witem.p3{background:#F6E3F7;color:#7B2382}
+.witem.p4{background:#E3F5E9;color:#17663A;text-decoration:line-through;text-decoration-thickness:2px}
+.witem.p1::after,.witem.p2::after,.witem.p3::after,.witem.p4::after{font-size:10px;font-weight:700;margin-left:3px;padding:0 4px;border-radius:8px;background:rgba(255,255,255,.75);display:inline-block;text-decoration:none;vertical-align:1px}
+.witem.p1::after{content:'하도'}
+.witem.p2::after{content:'상도'}
+.witem.p3::after{content:'광택'}
+.witem.p4::after{content:'완료'}

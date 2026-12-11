@@ -372,7 +372,7 @@
       let rows = g.rows.filter(r => !q || g.cols.some(col => txt(d.rows[r][col.c]).toLowerCase().replace(/\s+/g, '').includes(q)));
       const f = state.filters[gi] || {};
       const pre = rows;
-      rows = rows.filter(r => g.facets.every(col => !f[col.c] || (f[col.c][0] === '^' ? txt(d.rows[r][col.c]).startsWith(f[col.c].slice(1)) : txt(d.rows[r][col.c]) === f[col.c])));
+      rows = rows.filter(r => g.facets.every(col => !f[col.c] || (f[col.c][0] === '~' ? txt(d.rows[r][col.c]).includes(f[col.c].slice(1)) : f[col.c][0] === '^' ? txt(d.rows[r][col.c]).startsWith(f[col.c].slice(1)) : txt(d.rows[r][col.c]) === f[col.c])));
       const s = state.sort && state.sort.gi === gi ? state.sort : null;
       if (s) rows = rows.slice().sort((a, b) => cmp(txt(d.rows[a][s.c]), txt(d.rows[b][s.c])) * s.dir);
       const headKids = [
@@ -421,12 +421,12 @@
       // 도장 탭 '공정': 하도·상도·광택은 '공정 전체' 바로 옆에 늘 보이게 (0대여도, 사용자 요청 12/11)
       if (col.name === '공정' && tabDeptName() === '도장') {
         ['하도', '상도', '광택'].forEach(name => {
-          const key = '^' + name;
-          const n = [...cnt.entries()].filter(([v]) => v.startsWith(name)).reduce((a, [, c]) => a + c, 0);
+          const key = '~' + name; // '하도 1 · 상도 1'처럼 섞인 차도 각 칩에 들어가게
+          const n = [...cnt.entries()].filter(([v]) => v.includes(name)).reduce((a, [, c]) => a + c, 0);
           out.push(el('button', { class: 'fchip paint' + (f[col.c] === key ? ' on' : ''), type: 'button', 'aria-pressed': String(f[col.c] === key), onclick: () => pick(key) },
             [el('i', { class: 'fdot', style: 'background:#B54708', 'aria-hidden': 'true' }), document.createTextNode(name), el('span', { text: String(n) })]));
-          [...cnt.keys()].filter(v => v.startsWith(name)).forEach(v => cnt.delete(v));
         });
+        [...cnt.keys()].filter(v => /하도|상도|광택/.test(v)).forEach(v => cnt.delete(v));
       }
       [...cnt.entries()].forEach(([v, n]) => out.push(el('button', { class: 'fchip' + (f[col.c] === v ? ' on' : ''), type: 'button', 'aria-pressed': String(f[col.c] === v), onclick: () => pick(v) },
         [toneOf(v) ? el('i', { class: 'fdot', style: 'background:' + toneOf(v)[1], 'aria-hidden': 'true' }) : null, document.createTextNode(disp(v)), el('span', { text: String(n) })])));
@@ -814,27 +814,34 @@
     const k = rowKey(d, headOf(d), r), car = k && d.inputVals && d.inputVals[k];
     try { return JSON.parse((car && car[MARK] && car[MARK].v) || '{}') || {}; } catch (e) { return {}; }
   }
+  // 도장 탭: 항목마다 하도 → 상도 → 광택 → 완료(빗금) → 처음 (사용자 요청 12/11: 한 차 안에서도 항목마다 단계가 다름)
+  const PAINT_LABEL = ['', '하도', '상도', '광택', '완료'];
   function workItems(d, r, text) {
     const f = document.createDocumentFragment();
     const base = tabDept();
+    const paint = tabDeptName() === '도장';
+    const N = paint ? 5 : 3;
+    const LABEL = paint ? PAINT_LABEL.map(x => x ? ' (' + x + ')' : '') : ['', ' (작업중)', ' (완료)'];
+    const cls = v => 'witem ' + (paint ? 'p' : 's') + v;
     const marks = workMarks(d, r);
-    const LABEL = ['', ' (작업중)', ' (완료)'];
     splitItems(text).forEach(([item, sep]) => {
       const name = item.trim();
       if (name && name !== '-') {
         const lead = item.slice(0, item.indexOf(name));
         if (lead) f.append(document.createTextNode(lead));
-        const sp = el('span', { class: 'witem s' + (marks[name] || 0), role: 'button', tabindex: '0', text: name, title: '누르면: 작업중 → 완료(빗금) → 처음' });
+        const v0 = Math.min(N - 1, +marks[name] || 0);
+        const sp = el('span', { class: cls(v0), role: 'button', tabindex: '0', text: name,
+          title: paint ? '누르면: 하도 → 상도 → 광택 → 완료(빗금) → 처음' : '누르면: 작업중 → 완료(빗금) → 처음' });
         if (base) sp.style.setProperty('--dc', base);
-        sp.setAttribute('aria-label', name + LABEL[marks[name] || 0]);
+        sp.setAttribute('aria-label', name + LABEL[v0]);
         const hit = e => {
           e.stopPropagation(); e.preventDefault();
           const m = workMarks(d, r);
-          const next = ((m[name] || 0) + 1) % 3;
+          const next = ((+m[name] || 0) + 1) % N;
           if (next) m[name] = next; else delete m[name];
-          sp.className = 'witem s' + next;
+          sp.className = cls(next);
           sp.setAttribute('aria-label', name + LABEL[next]);
-          saveMarks(d, r, m, () => { sp.className = 'witem s' + (workMarks(d, r)[name] || 0); });
+          saveMarks(d, r, m, () => { sp.className = cls(Math.min(N - 1, +workMarks(d, r)[name] || 0)); }, paint);
         };
         sp.addEventListener('click', hit);
         sp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') hit(e); });
@@ -847,7 +854,8 @@
     return f;
   }
   let markChain = Promise.resolve();
-  function saveMarks(d, r, m, undo) {
+  let flowTimer = 0;
+  function saveMarks(d, r, m, undo, reflow) {
     const key = rowKey(d, headOf(d), r);
     if (!key) { undo(); toast('RO번호·차량번호가 없어 저장할 수 없습니다'); return; }
     const value = Object.keys(m).length ? JSON.stringify(m) : null;
@@ -859,7 +867,12 @@
           body: JSON.stringify({ book: d.inputWhere.book, tab: d.inputWhere.tab, key, col: MARK, value }) });
         res = await rq.json().catch(() => null);
       } catch (e) { res = null; }
-      if (res && res.ok) { d.inputVals = res.values || {}; return; }
+      if (res && res.ok) {
+        d.inputVals = res.values || {};
+        // 도장: 항목 단계가 바뀌면 공정 칸(하도 1 · 상도 1 …)도 다시 (연달아 누르면 마지막 한 번만)
+        if (reflow) { clearTimeout(flowTimer); flowTimer = setTimeout(refreshFlow, 1200); }
+        return;
+      }
       undo();
       toast('저장 못 했습니다: ' + why((res && res.error) || 'offline'));
     });

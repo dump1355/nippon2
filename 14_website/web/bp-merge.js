@@ -159,6 +159,39 @@
   }
 
 
+  // 작업내용 글을 항목으로 나눔 (괄호 안 쉼표는 안 나눔). 화면의 항목 누르기와 같은 규칙
+  function splitItems(text) {
+    const out = [];
+    let cur = '', depth = 0;
+    for (const ch of String(text || '')) {
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch)) depth = Math.max(0, depth - 1);
+      if (depth === 0 && (ch === ',' || ch === '/' || ch === '\n')) { out.push([cur, ch]); cur = ''; continue; }
+      cur += ch;
+    }
+    out.push([cur, '']);
+    return out;
+  }
+  const itemNames = text => splitItems(text).map(([x]) => x.trim()).filter(x => x && x !== '-');
+  // '[판금] … [도장] … [IR] …' 중 한 부서 부분만
+  function deptPart(v, dept) {
+    if (!/\[(판금|도장|IR)\]/.test(v)) return v;
+    const out = [];
+    let cur = '';
+    String(v).split(/(\[(?:판금|도장|IR)\])/).forEach(part => {
+      const m = /^\[(판금|도장|IR)\]$/.exec(part);
+      if (m) cur = m[1]; else if (cur === dept && part.trim()) out.push(part.trim());
+    });
+    return out.join(' / ');
+  }
+  // 도장 탭 작업내용 항목별 단계(1 하도, 2 상도, 3 광택, 4 완료) → 차 하나의 요약 (사용자 요청 12/11)
+  const MARK = '작업내용 표시 (입력)';
+  function paintMarkSummary(marks, names) {
+    const n = [0, 0, 0, 0];
+    names.forEach(nm => { const v = +marks[nm] || 0; if (v >= 1 && v <= 4) n[v - 1]++; });
+    return { n, total: names.length, marked: n.reduce((a, b) => a + b, 0) };
+  }
+
   // ---- 공정 흐름 (사용자 설명 12/11) ----
   // 입고·RO → 상담완료 → 판금·IR 견적·탈착 → 도장(하도·상도·광택) → 판금 조립·진단 → (사고정비 있으면) IR 사고정비 → 세차 → SA 출고·가정산·인보이스
   // 예외: 단순 교환은 판금 견적·탈착 없이 도장부터, 도장 중에 IR 사고정비가 같이 돌 수 있음.
@@ -172,17 +205,21 @@
     const ps = x.paintState || '';
     const both = x.gajung && x.invoice;
     let idx, label, also = [];
-    const paintOn = A === '작업중' || /하지|하도|도장중|상도|광택/.test(ps) && !/광택완료/.test(ps) || (lastD === '도장' && lastOn);
+    const paintOn = (x.pm && x.pm.n && (x.pm.n[0] + x.pm.n[1] + x.pm.n[2]) > 0) || A === '작업중' || /하지|하도|도장중|상도|광택/.test(ps) && !/광택완료/.test(ps) || (lastD === '도장' && lastOn);
     // 도장 안 순서: 하도(하지) → 상도(도장중) → 광택 (도장 탭 작업상태 기준, 사용자 요청 12/11)
     const sub = /하지|하도/.test(ps) ? 0 : /도장중|상도/.test(ps) ? 1 : /광택/.test(ps) && !/광택완료/.test(ps) ? 2 : -1;
     const SUB = ['하도', '상도', '광택'];
+    const pm = x.pm && x.pm.marked ? x.pm : null; // 항목별 단계가 하나라도 눌려 있으면 그걸 우선
+    const pmActive = pm && (pm.n[0] + pm.n[1] + pm.n[2]) > 0;
+    const pmAllDone = pm && pm.total > 0 && pm.n[3] === pm.total;
     // 도장 탭에 하도·상도·광택이 적혀 있으면 그 값을 믿음(사람이 적은 값). 없으면 DMS 기준
-    const paintDone = !needPaint || /광택완료/.test(ps) || sub < 0 && (A === '작업완료' || (lastD === '도장' && lastDone)
+    const paintDone = !needPaint || pmAllDone || /광택완료/.test(ps) || !pmActive && sub < 0 && (A === '작업완료' || (lastD === '도장' && lastDone)
       || (!paintOn && (lastD === '판금' || lastD === '사고정비') && A === '작업완료'));
     if (x.washed) { idx = 5; label = both ? '완료' : !x.gajung ? '출고·가정산 대기' : '인보이스 대기'; if (both) idx = 6; }
     else if (!paintDone) {
       if (paintOn) {
         idx = 1; label = sub >= 0 ? SUB[sub] + (/대기/.test(ps) ? ' 대기' : '') : '도장';
+        if (pmActive) label = SUB.concat('완료').map((nm, i) => (pm.n[i] ? nm + ' ' + pm.n[i] : '')).filter(Boolean).join(' · ');
         if (I === '작업중') also.push(3);
         if (P === '작업중') also.push(0);
       } else if (P === '작업중' || I === '작업중' || (lastOn && (lastD === '판금' || lastD === '사고정비'))) {
@@ -209,7 +246,7 @@
     const steps = STEPS.map((name, i) => ({ name, st: !need[i] ? 'skip' : i < idx ? 'done' : i === idx || also.includes(i) ? 'now' : 'wait' }));
     if (label === '완료') steps.forEach(st => { if (st.st !== 'skip') st.st = 'done'; });
     // 도장 안 하도·상도·광택 점: 도장이 끝났으면 모두 끝남, 도장 중이면 지금 단계까지
-    const paintSteps = !needPaint ? null : SUB.map((name, i) => ({ name, st: steps[1].st === 'done' ? 'done' : steps[1].st !== 'now' || !paintOn ? 'wait' : sub < 0 ? 'wait' : i < sub ? 'done' : i === sub ? (/대기/.test(ps) ? 'wait' : 'now') : 'wait' }));
+    const paintSteps = !needPaint ? null : pmActive ? SUB.map((name, i) => ({ name, st: pm.n[i] ? 'now' : pm.n.slice(i + 1).some(Boolean) && !pm.n.slice(0, i + 1).some(Boolean) ? 'done' : 'wait' })) : SUB.map((name, i) => ({ name, st: steps[1].st === 'done' ? 'done' : steps[1].st !== 'now' || !paintOn ? 'wait' : sub < 0 ? 'wait' : i < sub ? 'done' : i === sub ? (/대기/.test(ps) ? 'wait' : 'now') : 'wait' }));
     return { label, idx, steps, paintSteps };
   }
   function flowMap(cs, dms, paint) {
@@ -224,11 +261,16 @@
         if (k) byRo.set(k, { 판금: cols.판금 >= 0 ? String(dms.rows[r][cols.판금]).trim() : '', 도장: cols.도장 >= 0 ? String(dms.rows[r][cols.도장]).trim() : '', IR: cols.IR >= 0 ? String(dms.rows[r][cols.IR]).trim() : '' });
       }
     }
-    const paintBy = new Map();
+    const paintBy = new Map(), paintText = new Map();
     if (paint && paint.rows) {
-      const t = table(paint), ro = t.col('RO번호'), st = t.col('작업상태 (입력)');
-      if (ro >= 0 && st >= 0) for (let r = t.H + 1; r < paint.rows.length; r++) paintBy.set(String(paint.rows[r][ro] || '').trim(), String(paint.rows[r][st] || '').trim());
+      const t = table(paint), ro = t.col('RO번호'), st = t.col('작업상태 (입력)'), w1 = t.col('작업내용'), w2 = t.col('작업내용2 (입력)');
+      if (ro >= 0) for (let r = t.H + 1; r < paint.rows.length; r++) {
+        const k = String(paint.rows[r][ro] || '').trim();
+        if (st >= 0) paintBy.set(k, String(paint.rows[r][st] || '').trim());
+        paintText.set(k, [w1 >= 0 ? deptPart(paint.rows[r][w1] || '', '도장') : '', w2 >= 0 ? paint.rows[r][w2] || '' : '']);
+      }
     }
+    const pvals = (paint && paint.inputVals) || {};
     const out = new Map();
     x.body.forEach(r => {
       const row = cs.rows[r];
@@ -238,8 +280,18 @@
       const dm = byRo.get(ro) || {};
       if (!tags.판금 && !tags.도장 && !tags.IR) { tags.판금 = !!dm.판금 && dm.판금 !== '-'; tags.도장 = !!dm.도장 && dm.도장 !== '-'; tags.IR = !!dm.IR && dm.IR !== '-'; if (!tags.판금 && !tags.도장 && !tags.IR) tags.도장 = true; }
       const inv = String(row[x.c.inv] || '');
-      out.set(keyOf(ro, row[x.c.plate]), flowOne({
-        need: tags, dms: dm, paintState: paintBy.get(ro) || '',
+      const k2 = keyOf(ro, row[x.c.plate]);
+      let pm = null;
+      const mv = pvals[k2] && pvals[k2][MARK];
+      if (mv) {
+        let marks = {};
+        try { marks = JSON.parse(mv.v) || {}; } catch (e) { /* 무시 */ }
+        const txts = paintText.get(ro) || [deptPart(work, '도장'), (pvals[k2]['작업내용2 (입력)'] || {}).v || ''];
+        if (!paintText.has(ro) && pvals[k2]['작업내용2 (입력)']) txts[1] = pvals[k2]['작업내용2 (입력)'].v;
+        pm = paintMarkSummary(marks, itemNames(txts[0]).concat(itemNames(txts[1])));
+      }
+      out.set(k2, flowOne({
+        need: tags, dms: dm, paintState: paintBy.get(ro) || '', pm,
         last: { dept: cDept >= 0 ? String(row[cDept] || '').trim() : '', state: cState >= 0 ? String(row[cState] || '').trim() : '' },
         washed: String(row[x.c.done]).toUpperCase() === 'TRUE', gajung: /가정산\s*\d/.test(inv), invoice: INV.test(inv),
       }));
@@ -332,5 +384,5 @@
     };
   }
 
-  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey, recount, markToday, isToday, flowOne, flowMap, addFlowCol, hideWashed, washedTab, STEPS };
+  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey, recount, markToday, isToday, splitItems, deptPart, paintMarkSummary, flowOne, flowMap, addFlowCol, hideWashed, washedTab, STEPS };
 })(typeof window !== 'undefined' ? window : globalThis);

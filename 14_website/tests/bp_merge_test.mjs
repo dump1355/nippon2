@@ -91,5 +91,15 @@ console.log('recount ok');
   const w = BpMerge.washedTab(Object.assign({}, d, { frozen: 2, styles: [] }));
   eq(w.rows.length, 2, '출고 대기만'); eq(w.rows[1][0], '34나5678', '출고 대기 차'); eq(w.flow.get(1).idx, 5, '흐름 유지');
   eq(L({ dms: { 판금: '작업완료', 도장: '작업완료' }, paintState: '상도', last: { dept: '도장', state: '완료' } }), '상도', '도장 탭 상도가 DMS 완료보다 먼저');
+  // 도장 항목별 단계 (1 하도, 2 상도, 3 광택, 4 완료)
+  const items = ['범퍼', '휀다', '도어'];
+  const pm = BpMerge.paintMarkSummary({ 범퍼: 1, 휀다: 2, 도어: 3 }, items);
+  eq(pm.n.join(), '1,1,1,0', '항목 셈');
+  const mix = F({ dms: { 판금: '작업완료', 도장: '작업완료' }, pm });
+  eq(mix.label, '하도 1 · 상도 1 · 광택 1', '섞인 단계'); eq(mix.idx, 1, '아직 도장');
+  eq(mix.paintSteps.map(x => x.st).join(), 'now,now,now', '섞인 점');
+  eq(F({ pm: BpMerge.paintMarkSummary({ 범퍼: 4, 휀다: 3 }, items) }).label, '광택 1 · 완료 1', '일부 완료');
+  const all = F({ dms: { 판금: '작업완료' }, pm: BpMerge.paintMarkSummary({ 범퍼: 4, 휀다: 4, 도어: 4 }, items) });
+  eq(all.steps[1].st, 'done', '모두 완료 = 도장 끝'); eq(all.label, '조립 대기', '다음 공정');
   console.log('flow ok');
 }
