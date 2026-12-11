@@ -13,6 +13,7 @@
   const DEFAULT = 'sa/통합목록';
   const PLATE = /^\d{2,3}[가-힣]\s?\d{4}$/;
   const REASONS = {
+    input_not_configured: '저장 공간 설정이 아직 없음', bad_origin: '다른 곳에서 온 저장 요청', not_input_col: '(입력) 칸만 저장할 수 있음', bad_value: '글이 너무 김 (1000자까지)',
     not_configured: '서버 로그인 설정이 아직 없음',
     no_login: '로그인이 필요함 — 새로고침 해 주세요', bad_token: '로그인 확인 실패 — 새로고침 해 주세요',
     expired: '로그인 시간이 지남 — 새로고침 해 주세요', certs: '로그인 확인 서버에 연결하지 못함',
@@ -229,19 +230,20 @@
       const vals = colVals(c);
       if (!name && !vals.length) { cur = null; continue; } // 빈 칸 = 표 사이 구분
       if (!cur) { cur = { cols: [] }; groups.push(cur); }
-      if (!vals.length) continue; // 값이 하나도 없는 칸은 숨김
-      cur.cols.push({ c, name: name || '(이름 없음)', vals, acc: sty(d, H, c)[0] });
+      const input = !!d.inputOk && isInputName(name);
+      if (!vals.length && !input) continue; // 값이 하나도 없는 칸은 숨김 (사이트 입력 칸은 빈칸이어도 보임)
+      cur.cols.push({ c, name: name || '(이름 없음)', vals, acc: sty(d, H, c)[0], input });
     }
     return groups.filter(g => g.cols.length).map(g => {
       const rows = body.filter(r => g.cols.some(col => txt(d.rows[r][col.c]) !== ''));
       const many = g.cols.length > 6;
       g.cols.forEach(col => {
         const v = col.vals;
-        const len = v.reduce((a, s) => a + s.length, 0) / v.length;
-        const max = Math.max(...v.map(s => s.length));
-        col.check = v.every(isCheck);
+        const len = v.length ? v.reduce((a, s) => a + s.length, 0) / v.length : 0;
+        const max = v.length ? Math.max(...v.map(s => s.length)) : 0;
+        col.check = !col.input && v.length > 0 && v.every(isCheck);
         col.plate = v.filter(s => PLATE.test(s)).length >= v.length * 0.6;
-        col.num = !col.check && v.every(s => /^-?[\d,.]+\s*(%|대|일|원|건)?$/.test(s));
+        col.num = !col.check && !col.input && v.length > 0 && v.every(s => /^-?[\d,.]+\s*(%|대|일|원|건)?$/.test(s));
         col.long = many && !col.plate && (len > 18 || max > 40);
         col.wrap = max > 16 || v.some(s => s.includes('\n'));
         // 화면에 필요한 대략의 칸 너비(px): 머리글과 값 90% 길이 중 큰 쪽
@@ -392,7 +394,9 @@
       const extra = ths.length - g.shownN; // '표시' 칸
       const lastW = extra ? ths[ths.length - 1].offsetWidth : 0;
       let fit = ths.slice(0, g.shownN).filter(th => th.offsetLeft + th.offsetWidth + lastW <= w.clientWidth).length;
-      g.limit = Math.max(2, Math.min(fit, g.shownN - 1));
+      const nl = Math.max(2, Math.min(fit, g.shownN - 1));
+      if (g.limit != null && nl >= g.limit) return; // 더 줄일 수 없으면 멈춤 (무한 반복 방지)
+      g.limit = nl;
       again = true;
     });
     if (again) drawLists();
@@ -426,8 +430,11 @@
     if (checks.length) room -= 140;
     const pick = pickedCols(g, gi);
     const shown = [], longs = [];
+    // 판금·도장·IR: '작업내용2 (입력)'은 작업내용 줄 옆에 붙여 보여 줌 (사용자 요청 12/11)
+    const work2Col = tabDeptName() && d.inputOk ? g.cols.find(c => c.input && /^작업내용2/.test(c.name)) : null;
     g.cols.forEach(col => {
       if (g.mergeChecks && col.check) return;
+      if (col === work2Col) return;
       if (col !== g.lead && !pick.has(col.name)) { longs.push(col); return; }
       if (col === g.lead || (col.w <= room && !(g.limit != null && shown.length >= g.limit))) { shown.push(col); room -= col.w; } else { longs.push(col); room = -1; }
     });
@@ -451,7 +458,7 @@
       // 작업내용은 접지 않고 늘 보이게, 판금·도장·IR 색으로 (사용자 요청 12/11)
       const workCol = longs.find(c => /^작업내용$/.test(c.name));
       const work = workCol ? txt(d.rows[r][workCol.c]) : '';
-      const subs = longs.filter(c => c !== workCol).map(col => [col.name, txt(d.rows[r][col.c])]).filter(x => x[1] && x[1] !== 'FALSE').map(([k, v]) => [k, v === 'TRUE' ? '✔' : v]);
+      const subs = longs.filter(c => c !== workCol).map(col => [col.name, txt(d.rows[r][col.c]), col]).filter(x => x[2].input || (x[1] && x[1] !== 'FALSE')).map(([k, v, col]) => [k, v === 'TRUE' ? '✔' : v, col]);
       const key = r + '';
       const open = state.expandAll || state.opened.has(key);
       tds.push(el('td', { class: 'more' }, subs.length ? [el('span', { class: 'chev', text: open ? '접기 ▴' : '자세히 ▾' })] : []));
@@ -461,10 +468,24 @@
         const now = tb.classList.toggle('open');
         tb.querySelector('.chev').textContent = now ? '접기 ▴' : '자세히 ▾';
       } : null }, tds)]);
-      if (work) tb.append(el('tr', { class: 'work' }, [el('td', { colspan: String(ncols) }, [el('div', { class: 'work-line' }, [el('b', { text: '작업내용' }), el('span', null, [deptText(disp(onlyDept(work)), tabDept())])])])]));
+      const work2 = work2Col ? txt(d.rows[r][work2Col.c]) : '';
+      if (work || work2Col) {
+        const line = el('div', { class: 'work-line' }, [el('b', { text: '작업내용' }),
+          el('span', null, [work ? (tabDeptName() && d.inputOk ? workItems(d, r, disp(onlyDept(work))) : deptText(disp(onlyDept(work)), tabDept())) : document.createTextNode('-')])]);
+        if (work2Col) {
+          // 직접 적은 추가 작업도 눌러서 작업중·완료 표시. 글 고치기는 ✎
+          line.append(el('span', { class: 'w2' }, [
+            el('b', { text: '추가' }),
+            work2 ? el('span', null, [workItems(d, r, disp(work2))]) : null,
+            el('button', { type: 'button', class: 'w2-edit', text: work2 ? '✎' : '+ 추가 작업 적기', 'aria-label': work2Col.name + ' 고치기',
+              onclick: e => { e.stopPropagation(); openEditor(d, r, work2Col); } }),
+          ]));
+        }
+        tb.append(el('tr', { class: 'work' }, [el('td', { colspan: String(ncols) }, [line])]));
+      }
       if (subs.length) {
         tb.append(el('tr', { class: 'sub' }, [el('td', { colspan: String(ncols) }, [el('div', { class: 'longs' },
-          subs.map(([k, v]) => el('div', null, [el('b', { text: k, style: deptOfName(k) ? 'color:' + deptOfName(k) : null }), el('span', null, [deptText(disp(v), deptOfName(k))])])))])]));
+          subs.map(([k, v, col]) => el('div', null, [el('b', { text: k, style: deptOfName(k) ? 'color:' + deptOfName(k) : null }), col.input ? inputCell(el('span'), d, r, col, v) : el('span', null, [deptText(disp(v), deptOfName(k))])])))])]));
       }
       table.append(tb);
     });
@@ -472,7 +493,7 @@
   }
   // 아래 줄(긴 글) 너비를 보이는 화면 폭에 맞춤 — 표가 옆으로 넓어도 글이 잘리지 않게
   function fitSubs() {
-    document.querySelectorAll('.tbl-wrap').forEach(w => w.style.setProperty('--vw', Math.max(240, w.clientWidth - 24) + 'px'));
+    document.querySelectorAll('.tbl-wrap').forEach(w => w.style.setProperty('--vw', Math.max(240, w.clientWidth - 40) + 'px'));
   }
   let rz = 0;
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { (state.lists || []).forEach(g => { g.limit = null; }); drawLists(); }, 150); });
@@ -555,6 +576,7 @@
     const [bg, fg, bold] = sty(d, r, col.c);
     const cls = [lead ? 'lead' : '', col.num ? 'num' : '', !col.wrap && !col.num ? 'nowrap' : '', raw.includes('\n') ? 'multi' : '', raw ? '' : 'blank'].filter(Boolean).join(' ');
     const td = el('td', { 'data-label': col.name, class: cls || null });
+    if (col.input) return inputCell(td, d, r, col, raw);
     if (!raw) return td;
     if (col.check) { if (raw === 'TRUE') td.append(el('span', { class: 'chk', text: '✔', 'aria-label': '체크됨' })); else td.classList.add('blank'); return td; }
     if (PLATE.test(raw)) {
@@ -632,9 +654,201 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
+  // ---- '(입력)' 칸: 사이트에서 수기 입력, 사이트에만 저장 (사용자 결정 12/11, 시트에는 안 들어감) ----
+  const isInputName = n => /\(입력\)/.test(String(n || '').replace(/\s+/g, ''));
+  const nrm = s => String(s == null ? '' : s).replace(/\s+/g, '');
+  function headOf(d) { const H = Math.max(0, (d.frozen || 1) - 1); return { H, head: (d.rows[H] || []).map(nrm) }; }
+  function rowKey(d, t, r) {
+    const ro = t.head.indexOf('RO번호'), pl = t.head.indexOf('차량번호');
+    const v = ro >= 0 ? txt(d.rows[r][ro]).trim() : '';
+    return v || (pl >= 0 && txt(d.rows[r][pl]).trim() ? 'P:' + nrm(d.rows[r][pl]) : '');
+  }
+  async function withInputs(bk, name, d) {
+    if (!headOf(d).head.some(isInputName)) return d;
+    let res;
+    try {
+      const r = await fetch('/api/input?book=' + bk + '&tab=' + encodeURIComponent(name), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      res = await r.json();
+    } catch (e) { res = null; }
+    if (!res || !res.ok) return d; // 저장 공간이 아직 없으면 보기만
+    return applyInputs(d, res.values || {}, bk, name);
+  }
+  // 시트 값 위에 사이트에 저장한 값을 덮어 보여 줌 (받아 둔 시트 데이터는 그대로 두고 복사본에)
+  function applyInputs(base, values, bk, name) {
+    const t = headOf(base);
+    const d = Object.assign({}, base, { rows: base.rows.slice(), inputOk: true, inputBase: base, inputVals: values, inputWhere: { book: bk, tab: name }, edited: new Map() });
+    const cols = t.head.map((h, c) => (isInputName(h) ? c : -1)).filter(c => c >= 0);
+    for (let r = t.H + 1; r < d.rows.length; r++) {
+      const k = rowKey(d, t, r), car = k && values[k];
+      if (!car) continue;
+      cols.forEach(c => {
+        const name2 = txt(base.rows[t.H][c]).trim();
+        const hit = car[name2];
+        if (!hit) return;
+        if (d.rows[r] === base.rows[r]) d.rows[r] = base.rows[r].slice();
+        d.rows[r][c] = hit.v;
+        d.edited.set(r + ':' + c, hit);
+      });
+    }
+    if (window.BpMerge && d.edited.size) { try { window.BpMerge.recount(d, t); } catch (e) { /* 위 숫자는 시트 값 그대로 */ } }
+    return d;
+  }
+  function inputCell(box, d, r, col, raw) {
+    const hit = d.edited && d.edited.get(r + ':' + col.c);
+    box.classList.add('inp');
+    if (hit) box.classList.add('saved');
+    box.title = hit ? '사이트에서 입력 · ' + fmtAt(hit.at) + ' (눌러서 고치기)' : '눌러서 입력 (사이트에만 저장)';
+    const tone = raw && raw.length <= 16 && !raw.includes('\n') ? toneOf(disp(raw)) : null;
+    box.append(!raw ? el('span', { class: 'inp-empty', text: '입력' })
+      : tone ? el('span', { class: 'pill inp-v', style: 'background:' + tone[0] + ';color:' + tone[1], text: disp(raw) })
+      : el('span', { class: 'inp-v', text: disp(raw) }));
+    box.append(el('span', { class: 'pen', 'aria-hidden': 'true', text: '✎' }));
+    box.tabIndex = 0;
+    box.setAttribute('role', 'button');
+    const open = e => { e.stopPropagation(); e.preventDefault(); openEditor(d, r, col); };
+    box.addEventListener('click', open);
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') open(e); });
+    return box;
+  }
+  const fmtAt = iso => { const t = new Date(iso); return isNaN(t) ? '' : (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); };
+  function openEditor(d, r, col) {
+    document.querySelector('.editor-back')?.remove();
+    const t = headOf(d);
+    const key = rowKey(d, t, r);
+    const plate = txt(d.rows[r][t.head.indexOf('차량번호')] || '') || key;
+    const hit = d.edited.get(r + ':' + col.c);
+    const sheetVal = txt(d.inputBase.rows[r][col.c]);
+    const cur = txt(d.rows[r][col.c]);
+    const msg = el('p', { class: 'ed-msg' });
+    const area = el('textarea', { rows: '3', maxlength: '1000', 'aria-label': col.name });
+    area.value = cur;
+    // 이 칸에 이미 쓰인 짧은 값들을 골라 넣기 쉽게
+    const seen = new Map();
+    for (let i = t.H + 1; i < d.rows.length; i++) { const v = txt(d.rows[i][col.c]).trim(); if (v && v.length <= 12 && !v.includes('\n')) seen.set(v, (seen.get(v) || 0) + 1); }
+    const picks = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([v]) => el('button', { type: 'button', class: 'fchip', text: v, onclick: () => { area.value = v; area.focus(); } }));
+    const close = () => { back.remove(); document.removeEventListener('keydown', esc); };
+    const esc = e => { if (e.key === 'Escape') close(); };
+    const send = async value => {
+      if (!key) { msg.textContent = 'RO번호·차량번호가 없어 저장할 수 없습니다.'; return; }
+      btns.forEach(b => { b.disabled = true; });
+      msg.textContent = '저장하는 중…';
+      let res;
+      try {
+        const rq = await fetch('/api/input', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ book: d.inputWhere.book, tab: d.inputWhere.tab, key, col: txt(d.inputBase.rows[t.H][col.c]).trim(), value }) });
+        res = await rq.json().catch(() => null);
+      } catch (e) { res = null; }
+      btns.forEach(b => { b.disabled = false; });
+      if (!res || !res.ok) { msg.textContent = '저장 못 했습니다: ' + why((res && res.error) || 'offline'); return; }
+      close();
+      state.tab = applyInputs(d.inputBase, res.values || {}, d.inputWhere.book, d.inputWhere.tab);
+      drawLists();
+      toast(plate + ' ' + col.name + (value === null ? ' → 시트 값으로 되돌림' : ' 저장했습니다'));
+    };
+    const save = el('button', { type: 'button', class: 'btn primary', text: '저장', onclick: () => send(area.value.trim()) });
+    const cancel = el('button', { type: 'button', class: 'btn', text: '취소', onclick: close });
+    const revert = hit ? el('button', { type: 'button', class: 'btn', text: '시트 값으로 되돌리기', onclick: () => send(null) }) : null;
+    const btns = [save, cancel, revert].filter(Boolean);
+    area.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save.click(); });
+    const box = el('div', { class: 'editor', role: 'dialog', 'aria-modal': 'true', 'aria-label': col.name + ' 입력' }, [
+      el('div', { class: 'ed-head' }, [el('b', { text: plate }), el('span', { text: col.name })]),
+      area,
+      picks.length ? el('div', { class: 'ed-picks' }, picks) : null,
+      el('p', { class: 'ed-note', text: '사이트에만 저장됩니다(시트에는 안 들어감). 시트 값: ' + (sheetVal || '빈칸') + (hit ? ' · 마지막 저장 ' + fmtAt(hit.at) : '') }),
+      msg,
+      el('div', { class: 'ed-btns' }, btns),
+    ]);
+    const back = el('div', { class: 'editor-back', onclick: e => { if (e.target === back) close(); } }, [box]);
+    document.body.append(back);
+    document.addEventListener('keydown', esc);
+    area.focus();
+    area.select();
+  }
+  // 판금·도장·IR 작업내용: 항목을 누르면 한 번 = 색 바뀜(작업중), 두 번 = 빗금(완료), 세 번 = 처음대로 (사용자 요청 12/11, 사이트에만 저장)
+  const MARK = '작업내용 표시 (입력)';
+  function splitItems(text) { // 괄호 안 쉼표는 나누지 않음
+    const out = [];
+    let cur = '', depth = 0;
+    for (const ch of text) {
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch)) depth = Math.max(0, depth - 1);
+      if (depth === 0 && (ch === ',' || ch === '/' || ch === '\n')) { out.push([cur, ch]); cur = ''; continue; }
+      cur += ch;
+    }
+    out.push([cur, '']);
+    return out;
+  }
+  function workMarks(d, r) {
+    const k = rowKey(d, headOf(d), r), car = k && d.inputVals && d.inputVals[k];
+    try { return JSON.parse((car && car[MARK] && car[MARK].v) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function workItems(d, r, text) {
+    const f = document.createDocumentFragment();
+    const base = tabDept();
+    const marks = workMarks(d, r);
+    const LABEL = ['', ' (작업중)', ' (완료)'];
+    splitItems(text).forEach(([item, sep]) => {
+      const name = item.trim();
+      if (name && name !== '-') {
+        const lead = item.slice(0, item.indexOf(name));
+        if (lead) f.append(document.createTextNode(lead));
+        const sp = el('span', { class: 'witem s' + (marks[name] || 0), role: 'button', tabindex: '0', text: name, title: '누르면: 작업중 → 완료(빗금) → 처음' });
+        if (base) sp.style.setProperty('--dc', base);
+        sp.setAttribute('aria-label', name + LABEL[marks[name] || 0]);
+        const hit = e => {
+          e.stopPropagation(); e.preventDefault();
+          const m = workMarks(d, r);
+          const next = ((m[name] || 0) + 1) % 3;
+          if (next) m[name] = next; else delete m[name];
+          sp.className = 'witem s' + next;
+          sp.setAttribute('aria-label', name + LABEL[next]);
+          saveMarks(d, r, m, () => { sp.className = 'witem s' + (workMarks(d, r)[name] || 0); });
+        };
+        sp.addEventListener('click', hit);
+        sp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') hit(e); });
+        f.append(sp);
+        const tail = item.slice(item.indexOf(name) + name.length);
+        if (tail) f.append(document.createTextNode(tail));
+      } else if (item) f.append(document.createTextNode(item));
+      if (sep) f.append(document.createTextNode(sep === '\n' ? ' / ' : sep));
+    });
+    return f;
+  }
+  let markChain = Promise.resolve();
+  function saveMarks(d, r, m, undo) {
+    const key = rowKey(d, headOf(d), r);
+    if (!key) { undo(); toast('RO번호·차량번호가 없어 저장할 수 없습니다'); return; }
+    const value = Object.keys(m).length ? JSON.stringify(m) : null;
+    // 빠르게 여러 번 눌러도 순서대로 저장
+    markChain = markChain.then(async () => {
+      let res;
+      try {
+        const rq = await fetch('/api/input', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ book: d.inputWhere.book, tab: d.inputWhere.tab, key, col: MARK, value }) });
+        res = await rq.json().catch(() => null);
+      } catch (e) { res = null; }
+      if (res && res.ok) { d.inputVals = res.values || {}; return; }
+      undo();
+      toast('저장 못 했습니다: ' + why((res && res.error) || 'offline'));
+    });
+    // 저장 응답 전에도 화면은 바로 바뀐 대로 (다시 그릴 때를 위해 미리 반영)
+    const car = Object.assign({}, d.inputVals[key]);
+    if (value) car[MARK] = { v: value, at: new Date().toISOString() }; else delete car[MARK];
+    d.inputVals = Object.assign({}, d.inputVals, { [key]: car });
+  }
+  function toast(text) {
+    const t = el('div', { class: 'toast', role: 'status', text });
+    document.body.append(t);
+    setTimeout(() => t.remove(), 2600);
+  }
+
   // 계양B/P: 작업완료+인보이스 끝난 차는 '완료' 메뉴로, 그 전까지는 판금·도장·IR·Car Stock에 보이게 (bp-merge.js)
   const CS_PATH = '/api/tab?book=bp&tab=' + encodeURIComponent('Car Stock통합');
   async function loadTab(bk, name) {
+    const d = await loadBase(bk, name);
+    return d.ok ? withInputs(bk, name, d) : d;
+  }
+  async function loadBase(bk, name) {
     if (bk === 'bp' && name === '완료') { const cs = await api(CS_PATH); return cs.ok ? window.BpMerge.doneTab(cs) : cs; }
     const d = await api('/api/tab?book=' + bk + '&tab=' + encodeURIComponent(name));
     if (bk !== 'bp' || !d.ok) return d;
@@ -684,7 +898,7 @@
     if (state.query) { const s = document.getElementById('search'); if (s) { s.value = state.query; drawLists(); } }
     const at = d.fetchedAt ? new Date(d.fetchedAt) : new Date();
     setNote(d.ok ? 'live' : 'sample', d.ok
-      ? '실제 시트 데이터 · 받은 시각 ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0') + ' (1분마다 새로 받음, 보기만)'
+      ? '실제 시트 데이터 · 받은 시각 ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0') + (d.inputOk ? ' (1분마다 새로 받음 · ✎ (입력) 칸은 눌러서 적기, 사이트에만 저장)' : ' (1분마다 새로 받음, 보기만)')
       : '불러오지 못함: ' + why(d.error));
   }
 

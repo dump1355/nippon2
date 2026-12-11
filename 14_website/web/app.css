@@ -274,3 +274,37 @@ a.card:hover{border-color:#C5CDD6;box-shadow:0 2px 8px rgba(15,23,42,.06);color:
   .kv{grid-template-columns:1fr}
   .kv dt{border-bottom:0;padding-bottom:0}
 }
+/* (입력) 칸: 사이트에서 수기 입력 (사이트에만 저장) */
+.inp{cursor:pointer;position:relative}
+td.inp{box-shadow:inset 0 0 0 1px rgba(1,102,177,.0)}
+td.inp:hover,span.inp:hover{background:#F2F8FE}
+.inp .pen{margin-left:6px;color:#8FA9C2;font-size:12px}
+.inp:hover .pen{color:var(--blue)}
+.inp .inp-empty{color:#A3AEBA;font-size:12.5px}
+.inp.saved .inp-v{color:#0B4F9C;font-weight:500;border-bottom:1.5px dashed rgba(1,102,177,.45)}
+.inp:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.editor-back{position:fixed;inset:0;background:rgba(20,30,45,.28);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.editor{background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);width:min(460px,100%);padding:18px;display:flex;flex-direction:column;gap:10px}
+.ed-head{display:flex;gap:10px;align-items:baseline}
+.ed-head b{font-size:17px}
+.ed-head span{color:var(--muted,#5b6673);font-size:13.5px}
+.editor textarea{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical;min-height:70px}
+.editor textarea:focus{outline:2px solid var(--blue);outline-offset:-1px}
+.ed-picks{display:flex;flex-wrap:wrap;gap:6px}
+.ed-note{font-size:12.5px;color:#5b6673;margin:0}
+.ed-msg{font-size:13px;color:#B42318;margin:0;min-height:1em}
+.ed-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{background:#01579A}
+.btn:disabled{opacity:.55;cursor:default}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1F2933;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+/* 작업내용 항목 표시: 한 번 = 작업중 색, 두 번 = 빗금(완료) */
+.witem{cursor:pointer;border-radius:4px;padding:0 2px;margin:0 -2px;color:var(--dc,inherit)}
+.witem:hover{background:rgba(0,0,0,.05)}
+.witem.s1{background:#FFE7A3;color:#7A4B00;font-weight:700}
+.witem.s2{background:#E3F5E9;color:#17663A;text-decoration:line-through;text-decoration-thickness:2px}
+.witem:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.w2{margin-left:14px;padding-left:12px;border-left:2px solid #E3E8EE}
+.w2 b{font-weight:500;color:var(--mute);font-size:11.5px;margin-right:8px}
+.w2-edit{font:inherit;font-size:12px;border:1px dashed #B7C4D1;background:#fff;color:var(--blue);border-radius:6px;padding:0 8px;margin-left:6px;cursor:pointer;line-height:1.7}
+.w2-edit:hover{border-style:solid;background:#F2F8FE}
