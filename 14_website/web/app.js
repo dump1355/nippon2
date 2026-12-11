@@ -325,5 +325,15 @@
     go();
     await loadTabs();
     renderMenu();
+    warmUp();
   });
+
+  // 다른 탭도 뒤에서 미리 받아 둠 (메뉴를 누르면 바로 보이게). 한 번에 2개씩만.
+  async function warmUp() {
+    const list = [];
+    BOOKS.forEach(b => (state.tabs[b.id] || []).forEach(t => list.push('/api/tab?book=' + b.id + '&tab=' + encodeURIComponent(t.name))));
+    let i = 0;
+    const worker = async () => { while (i < list.length) { const p = list[i++]; if (!memo.has(p)) await api(p); } };
+    await Promise.all([worker(), worker()]);
+  }
 })();
