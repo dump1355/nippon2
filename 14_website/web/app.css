@@ -329,3 +329,4 @@ td.inp:hover,span.inp:hover{background:#F2F8FE}
 .witem.p3::after{content:'광택'}
 .witem.p4::after{content:'완료'}
 .work-line>b,.w2>b{display:inline-block;min-width:48px}
+.witem.ro{cursor:default}.witem.ro:hover{background:inherit}.witem.ro.s0:hover,.witem.ro.p0:hover{background:none}

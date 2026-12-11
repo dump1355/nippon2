@@ -821,7 +821,7 @@
     try { return JSON.parse((car && car[MARK] && car[MARK].v) || '{}') || {}; } catch (e) { return {}; }
   }
   // 누르기: 도장 = 하도 → 상도 → 광택 → 완료(빗금) → 처음 / 판금·IR = 작업중 → 완료(빗금) → 처음
-  function itemSpans(f, text, dept, st, key) {
+  function itemSpans(f, text, dept, st, key, ro) {
     const paint = dept === '도장';
     const N = paint ? 5 : 3;
     const LABEL = paint ? PAINT_LABEL.map(x => x ? ' (' + x + ')' : '') : ['', ' (작업중)', ' (완료)'];
@@ -833,6 +833,15 @@
         const lead = item.slice(0, item.indexOf(name));
         if (lead) f.append(document.createTextNode(lead));
         const v0 = Math.min(N - 1, +marks[name] || 0);
+        if (ro) { // SA 통합: 보기만 (누르기 없음, 사용자 요청 12/11) — 부서 탭에서 누른 표시만 보여 줌
+          const sp = el('span', { class: cls(v0) + ' ro', text: name });
+          sp.style.setProperty('--dc', DEPT[dept]);
+          f.append(sp);
+          const tail = item.slice(item.indexOf(name) + name.length);
+          if (tail) f.append(document.createTextNode(tail));
+          if (sep) f.append(document.createTextNode(sep === '\n' ? ' / ' : sep));
+          return;
+        }
         const sp = el('span', { class: cls(v0), role: 'button', tabindex: '0', text: name,
           title: paint ? '누르면: 하도 → 상도 → 광택 → 완료(빗금) → 처음' : '누르면: 작업중 → 완료(빗금) → 처음' });
         sp.style.setProperty('--dc', DEPT[dept]);
@@ -867,7 +876,7 @@
       const m = /^\[(판금|도장|IR)\]$/.exec(part);
       if (m) { dept = m[1]; const sp = el('span', { class: 'dept', text: part }); sp.style.color = DEPT[dept]; f.append(sp); return; }
       const st = dept && storeOf(d, dept);
-      if (st && key && part.trim()) itemSpans(f, part, dept, st, key);
+      if (st && key && part.trim()) itemSpans(f, part, dept, st, key, /^sa\//.test(state.key));
       else f.append(deptText(part, dept ? DEPT[dept] : ''));
     });
     return f;
