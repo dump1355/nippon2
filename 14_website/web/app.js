@@ -290,7 +290,20 @@
       view.append(el('section', { class: 'panel' }, [dl]));
       return;
     }
-    renderSummary(view, book, sum);
+    const hasSum = sum.chips.length || sum.notes.length || sum.blocks.length;
+    if (hasSum) {
+      // 위 현황은 접을 수 있음 (노트북 화면에서 목록을 더 크게 보려고). 이 기기에 기억.
+      const hidden = localStorage.getItem('bp.sumHidden') === '1';
+      const box = el('section', { class: 'summary' + (hidden ? ' hide' : '') });
+      renderSummary(box, book, sum);
+      const btn = el('button', { class: 'btn sum-btn', type: 'button', text: hidden ? '위 현황 펴기 ▾' : '위 현황 접기 ▴', onclick: () => {
+        const h = box.classList.toggle('hide');
+        try { localStorage.setItem('bp.sumHidden', h ? '1' : '0'); } catch (e) { /* 무시 */ }
+        btn.textContent = h ? '위 현황 펴기 ▾' : '위 현황 접기 ▴';
+      } });
+      view.querySelector('.top').insertBefore(btn, view.querySelector('.top .search'));
+      view.append(box);
+    }
     state.lists = parseLists(d, H);
     state.filters = {};
     view.append(el('div', { id: 'lists', class: 'lists' }));
@@ -304,7 +317,7 @@
         : el('span', { class: 'chip', style: c.bg ? 'background:' + c.bg + ';border-color:transparent;color:' + c.fg : null },
           [c.label ? document.createTextNode(c.label) : null, c.num ? el('b', { text: c.num, style: c.fg ? 'color:' + c.fg : null }) : null, c.rest ? document.createTextNode(c.rest) : null]))));
     }
-    s.notes.forEach(n => view.append(el('p', { class: 'notes-line', text: n })));
+    if (s.notes.length) view.append(el('details', { class: 'notes' }, [el('summary', { text: '시트 설명 보기' }), ...s.notes.map(n => el('p', { class: 'notes-line', text: n }))]));
     const minis = [];
     const flushMinis = () => { if (minis.length) { view.append(el('div', { class: 'minis' }, minis.splice(0))); } };
     s.blocks.forEach(bk => {

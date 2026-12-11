@@ -174,6 +174,52 @@ a.card:hover{border-color:#C5CDD6;box-shadow:0 2px 8px rgba(15,23,42,.06);color:
 .tag-gray{background:#EEF2F6;color:var(--ink2)}
 .car-head .tag{font-size:12.5px;padding:3px 9px}
 
+/* 접는 위 현황 · 시트 설명 */
+.summary{display:flex;flex-direction:column;gap:12px}
+.summary.hide{display:none}
+.notes summary{cursor:pointer;font-size:12.5px;color:var(--mute);width:max-content}
+.notes summary:hover{color:var(--blue)}
+.notes .notes-line{margin-top:6px}
+
+/* 회사 16인치 노트북 (1280~1600px 화면, 윈도우 배율 125~150%) — 촘촘하게 */
+@media (min-width:821px) and (max-width:1600px){
+  body{font-size:13.5px}
+  .side{flex-basis:208px;padding:14px 10px 12px}
+  .brand{padding:0 6px 12px}
+  .roundel{width:30px;height:30px}
+  .brand-name{font-size:15px}
+  .leaf{min-height:32px;padding:6px 10px;font-size:13.5px}
+  .branch{min-height:30px;padding:8px 10px 4px}
+  .main{padding:14px 18px 28px;gap:12px}
+  #view{gap:12px}
+  .top h1{font-size:21px}
+  .search{height:36px;min-width:200px}
+  .btn{height:36px;padding:0 12px;font-size:13px}
+  .summary{gap:10px}
+  .cards{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+  .card{min-height:0;padding:8px 10px 8px 14px;gap:2px;border-radius:10px}
+  .card::before{top:9px;bottom:9px;width:3px}
+  .card-label{font-size:11.5px}
+  .card-value{font-size:18px}
+  .card-value.long,.card-value.text{font-size:15px}
+  .card-more{font-size:11.5px}
+  .chip{padding:4px 10px;font-size:12.5px}
+  .chip b{font-size:14px}
+  .mini table{font-size:13px}
+  .mini th{padding:7px 10px}
+  .mini td{padding:5px 10px}
+  .list-head{padding:9px 12px;gap:8px}
+  .fchip{min-height:28px;padding:3px 9px;font-size:12px}
+  .tbl{font-size:13px}
+  .tbl th{padding:8px 10px;font-size:12px}
+  .tbl td{padding:7px 10px}
+  .tbl-wrap{max-height:calc(100vh - 120px)}
+}
+@media (min-width:821px) and (max-height:950px){
+  .claim{display:none}
+  .side-foot p{margin:0}
+}
+
 /* 휴대폰 */
 @media (max-width:820px){
   .layout{flex-direction:column}
@@ -183,6 +229,7 @@ a.card:hover{border-color:#C5CDD6;box-shadow:0 2px 8px rgba(15,23,42,.06);color:
   .brand-sub{display:none}
   .menu-btn{display:block;font:inherit;font-size:14px;font-weight:500;border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 14px;height:40px;color:var(--ink)}
   .tree,.side-foot{display:none}
+  .sum-btn{display:none}
   body.menu-open .tree{display:flex;max-height:70vh;overflow-y:auto;padding-top:10px}
   .main{padding:14px 12px 32px;gap:12px}
   .top h1{font-size:21px}
