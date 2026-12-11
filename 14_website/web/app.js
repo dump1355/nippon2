@@ -663,7 +663,12 @@
     box.classList.add('flowcell');
     box.append(el('span', { class: 'pill', style: 'background:' + tone[0] + ';color:' + tone[1], text: f.label }));
     box.append(el('span', { class: 'flow', 'aria-label': f.steps.map(s => s.name + ' ' + ({ done: '끝남', now: '지금', wait: '남음', skip: '없음' })[s.st]).join(', ') },
-      f.steps.map(s => el('i', { class: 'fs ' + s.st, title: s.name + ' · ' + ({ done: '끝남', now: '지금', wait: '남음', skip: '해당 없음' })[s.st] }))));
+      f.steps.flatMap((s, i) => {
+        const dot = el('i', { class: 'fs ' + s.st, title: s.name + ' · ' + ({ done: '끝남', now: '지금', wait: '남음', skip: '해당 없음' })[s.st] });
+        // 도장 탭: 도장 점 자리에 하도·상도·광택 작은 점 3개
+        if (i === 1 && f.paintSteps && tabDeptName() === '도장') return [el('span', { class: 'fsub' }, f.paintSteps.map(p => el('i', { class: 'fs sm ' + p.st, title: '도장 ' + p.name + ' · ' + ({ done: '끝남', now: '지금', wait: '남음' })[p.st] })))];
+        return [dot];
+      })));
     return box;
   }
 
@@ -879,7 +884,8 @@
         paintTab ? Promise.resolve(paintTab) : api('/api/tab?book=bp&tab=' + encodeURIComponent('도장')),
       ]);
       const paint = paint0.ok ? await withInputs('bp', '도장', paint0) : null;
-      return window.BpMerge.addFlowCol(d, window.BpMerge.flowMap(cs, dms.ok ? dms : null, paint));
+      const out = window.BpMerge.addFlowCol(d, window.BpMerge.flowMap(cs, dms.ok ? dms : null, paint));
+      return d === cs || d.tab === 'Car Stock통합' ? out : window.BpMerge.hideWashed(out);
     } catch (e) { console.warn('공정 흐름 실패', e); return d; }
   }
 

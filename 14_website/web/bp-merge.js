@@ -172,13 +172,16 @@
     const ps = x.paintState || '';
     const both = x.gajung && x.invoice;
     let idx, label, also = [];
-    const paintOn = A === '작업중' || /하지|도장중|상도|광택중|조립후광택/.test(ps) || (lastD === '도장' && lastOn);
+    const paintOn = A === '작업중' || /하지|하도|도장중|상도|광택/.test(ps) && !/광택완료/.test(ps) || (lastD === '도장' && lastOn);
+    // 도장 안 순서: 하도(하지) → 상도(도장중) → 광택 (도장 탭 작업상태 기준, 사용자 요청 12/11)
+    const sub = /하지|하도/.test(ps) ? 0 : /도장중|상도/.test(ps) ? 1 : /광택/.test(ps) && !/광택완료/.test(ps) ? 2 : -1;
+    const SUB = ['하도', '상도', '광택'];
     const paintDone = !needPaint || A === '작업완료' || /광택완료/.test(ps) || (lastD === '도장' && lastDone)
       || (!paintOn && (lastD === '판금' || lastD === '사고정비') && A === '작업완료');
     if (x.washed) { idx = 5; label = both ? '완료' : !x.gajung ? '출고·가정산 대기' : '인보이스 대기'; if (both) idx = 6; }
     else if (!paintDone) {
       if (paintOn) {
-        idx = 1; label = '도장' + (ps && !/대기$/.test(ps) ? ' · ' + ps : '');
+        idx = 1; label = sub >= 0 ? SUB[sub] + (/대기/.test(ps) ? ' 대기' : '') : '도장';
         if (I === '작업중') also.push(3);
         if (P === '작업중') also.push(0);
       } else if (P === '작업중' || I === '작업중' || (lastOn && (lastD === '판금' || lastD === '사고정비'))) {
@@ -204,7 +207,9 @@
     const need = [needPanel || needIR, needPaint, needPanel, needIR, true, true];
     const steps = STEPS.map((name, i) => ({ name, st: !need[i] ? 'skip' : i < idx ? 'done' : i === idx || also.includes(i) ? 'now' : 'wait' }));
     if (label === '완료') steps.forEach(st => { if (st.st !== 'skip') st.st = 'done'; });
-    return { label, idx, steps };
+    // 도장 안 하도·상도·광택 점: 도장이 끝났으면 모두 끝남, 도장 중이면 지금 단계까지
+    const paintSteps = !needPaint ? null : SUB.map((name, i) => ({ name, st: steps[1].st === 'done' ? 'done' : steps[1].st !== 'now' || !paintOn ? 'wait' : sub < 0 ? 'wait' : i < sub ? 'done' : i === sub ? (/대기/.test(ps) ? 'wait' : 'now') : 'wait' }));
+    return { label, idx, steps, paintSteps };
   }
   function flowMap(cs, dms, paint) {
     const x = csInfo(cs);
@@ -261,6 +266,24 @@
     return out;
   }
 
+  // 부서 탭: 세차까지 끝난 차(출고·가정산·인보이스 대기)는 안 보임 (사용자 요청 12/11). Car Stock통합에는 그대로.
+  function hideWashed(d) {
+    if (!d.flow) return d;
+    const t = table(d);
+    const keep = d.rows.map((_, i) => i <= t.H || !(d.flow.get(i) && d.flow.get(i).idx >= 5));
+    const gone = keep.filter(k => !k).length;
+    if (!gone) return d;
+    const map = new Map();
+    let n = 0;
+    keep.forEach((k, i) => { if (k) map.set(i, n++); });
+    const out = Object.assign({}, d, { rows: d.rows.filter((_, i) => keep[i]), st: d.st.filter((_, i) => keep[i]), flow: new Map() });
+    d.flow.forEach((f, i) => { if (map.has(i)) out.flow.set(map.get(i), f); });
+    recount(out, t);
+    markToday(out, t);
+    out.siteNote = (d.siteNote ? d.siteNote + ' ' : '') + '세차까지 끝난 ' + gone + '대(출고·가정산·인보이스 대기)는 이 탭에서 뺐습니다(Car Stock통합에서 보임).';
+    return out;
+  }
+
   // '완료' 메뉴: Car Stock통합에서 작업완료 + 인보이스 둘 다 끝난 차, 인보이스 최근 순
   function invoiceKey(s) {
     const m = /인보이스\s*(\d{1,2})\/(\d{1,2})\s*(\d{1,2}):(\d{2})/.exec(String(s || ''));
@@ -287,5 +310,5 @@
     };
   }
 
-  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey, recount, markToday, isToday, flowOne, flowMap, addFlowCol, STEPS };
+  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey, recount, markToday, isToday, flowOne, flowMap, addFlowCol, hideWashed, STEPS };
 })(typeof window !== 'undefined' ? window : globalThis);

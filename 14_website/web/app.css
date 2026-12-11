@@ -315,3 +315,5 @@ td.inp:hover,span.inp:hover{background:#F2F8FE}
 .flow .fs.done{background:#17663A;border-color:#17663A}
 .flow .fs.now{background:#F2A900;border-color:#C98A00;box-shadow:0 0 0 2px rgba(242,169,0,.25)}
 .flow .fs.skip{border-style:dashed;border-color:#D5DCE3;background:transparent}
+.flow .fsub{display:inline-flex;gap:1px;padding:0 2px;border-radius:6px;background:#FFF1E3}
+.flow .fs.sm{width:7px;height:7px;margin-top:1px}

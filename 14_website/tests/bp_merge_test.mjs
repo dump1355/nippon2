@@ -70,7 +70,7 @@ console.log('recount ok');
   eq(L({ dms: { 판금: '작업완료' }, last: { dept: '판금', state: '완료' } }), '도장 대기', '탈착 끝');
   eq(L({ need: { 판금: false, 도장: true, IR: false } }), '도장 대기', '단순교환은 도장부터');
   const p = F({ dms: { 판금: '작업완료', 도장: '작업중', IR: '작업중' }, paintState: '하지작업중', last: { dept: '도장', state: '작업 중' } });
-  eq(p.label, '도장 · 하지작업중', '도장 중'); eq(p.steps[3].st, 'now', '사고정비 병행'); eq(p.steps[0].st, 'done', '탈착 끝남');
+  eq(p.label, '하도', '도장 중'); eq(p.paintSteps.map(x => x.st).join(), 'now,wait,wait', '하도 점'); eq(p.steps[3].st, 'now', '사고정비 병행'); eq(p.steps[0].st, 'done', '탈착 끝남');
   eq(L({ dms: { 도장: '작업완료' }, last: { dept: '도장', state: '완료' } }), '조립 대기', '도장 끝');
   eq(L({ dms: { 도장: '작업완료', 판금: '작업중' }, last: { dept: '판금', state: '작업 중' } }), '조립·진단', '조립');
   eq(L({ dms: { 도장: '작업완료', 판금: '작업완료' }, last: { dept: '판금', state: '완료' } }), '사고정비 대기', '조립 끝');
@@ -80,5 +80,13 @@ console.log('recount ok');
   eq(L({ washed: true, gajung: true }), '인보이스 대기', '가정산 끝');
   const done = F({ washed: true, gajung: true, invoice: true });
   eq(done.label, '완료', '끝'); eq(done.steps[5].st, 'done', '모두 끝');
+  const q = F({ dms: { 판금: '작업완료', 도장: '작업중' }, paintState: '광택대기' });
+  eq(q.label, '광택 대기', '광택 대기'); eq(q.paintSteps.map(x => x.st).join(), 'done,done,wait', '광택 대기 점');
+  eq(L({ dms: { 판금: '작업완료', 도장: '작업중' }, paintState: '도장중' }), '상도', '상도');
+  // 부서 탭에서 세차 끝난 차 빼기
+  const d = { frozen: 2, merges: [], widths: [80, 80], tab: '도장', rows: [['전체 2대', ''], ['차량번호', '공정'], ['12가3456', '하도'], ['34나5678', '인보이스 대기']], st: [[0, 0], [0, 0], [0, 0], [0, 0]] };
+  d.flow = new Map([[2, { idx: 1 }], [3, { idx: 5 }]]);
+  const h = BpMerge.hideWashed(d);
+  eq(h.rows.length, 3, '세차 끝난 차 뺌'); eq(h.rows[0][0], '전체 1대', '다시 셈'); eq(h.flow.get(2).idx, 1, '줄 번호 다시');
   console.log('flow ok');
 }
