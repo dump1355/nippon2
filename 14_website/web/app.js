@@ -869,7 +869,14 @@
     const key = rowKey(d, headOf(d), r);
     const dn = tabDeptName();
     if (dn) { const st = storeOf(d, dn); if (st && key) itemSpans(f, text, dn, st, key); else f.append(deptText(text, DEPT[dn])); return f; }
-    // SA 통합·Car Stock: '[판금] … [도장] … [IR] …' 부서마다 그 부서 저장처로
+    // SA 통합: 부서 구분만, 판금·도장·IR 한 줄씩 3줄 (누르기·단계 색 없음, 사용자 요청 12/11)
+    if (/^sa\//.test(state.key)) {
+      const parts = String(text).split(/(?=\[(?:판금|도장|IR)\])/).map(x => x.trim()).filter(Boolean);
+      if (parts.length < 2) { f.append(deptText(text, '')); return f; }
+      parts.forEach(p => f.append(el('span', { class: 'wl' }, [deptText(p, '')])));
+      return f;
+    }
+    // Car Stock: '[판금] … [도장] … [IR] …' 부서마다 그 부서 저장처로
     let dept = '';
     String(text).split(/(\[(?:판금|도장|IR)\])/).forEach(part => {
       if (!part) return;
