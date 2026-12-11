@@ -454,7 +454,7 @@
         const now = tb.classList.toggle('open');
         tb.querySelector('.chev').textContent = now ? '접기 ▴' : '자세히 ▾';
       } : null }, tds)]);
-      if (work) tb.append(el('tr', { class: 'work' }, [el('td', { colspan: String(ncols) }, [el('div', { class: 'work-line' }, [el('b', { text: '작업내용' }), el('span', null, [deptText(disp(work), tabDept())])])])]));
+      if (work) tb.append(el('tr', { class: 'work' }, [el('td', { colspan: String(ncols) }, [el('div', { class: 'work-line' }, [el('b', { text: '작업내용' }), el('span', null, [deptText(disp(onlyDept(work)), tabDept())])])])]));
       if (subs.length) {
         tb.append(el('tr', { class: 'sub' }, [el('td', { colspan: String(ncols) }, [el('div', { class: 'longs' },
           subs.map(([k, v]) => el('div', null, [el('b', { text: k, style: deptOfName(k) ? 'color:' + deptOfName(k) : null }), el('span', null, [deptText(disp(v), deptOfName(k))])])))])]));
@@ -513,6 +513,19 @@
   const toneOf = v => { const t = TONES.find(([re]) => re.test(v)); return t ? [t[1], t[2]] : null; };
   // 판금·도장·IR 글자색 (사용자 요청 12/11)
   const DEPT = { '판금': '#0F5AB0', '도장': '#C2560C', 'IR': '#6B2FB3' };
+  // 판금·도장·IR 탭에서는 작업내용 중 그 부서 부분만 (사용자 요청 12/11)
+  const tabDeptName = () => { const m = /^bp\/(판금|도장|IR)$/.exec(state.key); return m ? m[1] : ''; };
+  function onlyDept(v) {
+    const dn = tabDeptName();
+    if (!dn || !/\[(판금|도장|IR)\]/.test(v)) return v;
+    const out = [];
+    let cur = '';
+    v.split(/(\[(?:판금|도장|IR)\])/).forEach(part => {
+      const m = /^\[(판금|도장|IR)\]$/.exec(part);
+      if (m) cur = m[1]; else if (cur === dn && part.trim()) out.push(part.trim());
+    });
+    return out.length ? out.join(' / ') : '-';
+  }
   const tabDept = () => { const m = /^bp\/(판금|도장|IR)$/.exec(state.key); return m ? DEPT[m[1]] : ''; };
   const deptOfName = n => { const m = /^(판금|도장|IR)/.exec(n || ''); return m ? DEPT[m[1]] : ''; };
   // '[판금] … [도장] … [IR] …' 처럼 섞인 글은 부서마다 다른 색으로
@@ -543,7 +556,7 @@
     const colored = !plainBg(bg) && !col.commonBg.has(bg);
     if (colored) { td.append(el('span', { class: 'pill', style: 'background:' + bg + ';color:' + (fg || '#262626'), text: disp(raw) })); return td; }
     const dc = deptOfName(col.name);
-    td.append(deptText(disp(raw), dc));
+    td.append(deptText(disp(/^작업내용$/.test(col.name) ? onlyDept(raw) : raw), dc || (/^작업내용$/.test(col.name) ? tabDept() : '')));
     if (!dc && !/\[(판금|도장|IR)\]/.test(raw) && fg && lum(fg) > 0.12 && lum(fg) < 0.75 && !/^#(000000|212838|263338|262626)$/i.test(fg) && Math.abs(parseInt(fg.slice(1, 3), 16) - parseInt(fg.slice(5, 7), 16)) > 60) td.style.color = fg;
     if (String(bold) === '1' && !lead) td.style.fontWeight = '500';
     return td;
