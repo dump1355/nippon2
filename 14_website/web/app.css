@@ -304,7 +304,7 @@ td.inp:hover,span.inp:hover{background:#F2F8FE}
 .witem.s1{background:#FFE7A3;color:#7A4B00;font-weight:700}
 .witem.s2{background:#E3F5E9;color:#17663A;text-decoration:line-through;text-decoration-thickness:2px}
 .witem:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
-.w2{margin-left:14px;padding-left:12px;border-left:2px solid #E3E8EE}
+.w2{display:block;margin-top:3px} /* 12/11 사용자 요청: 작업내용 / 추가 두 줄로 */
 .w2 b{font-weight:500;color:var(--mute);font-size:11.5px;margin-right:8px}
 .w2-edit{font:inherit;font-size:12px;border:1px dashed #B7C4D1;background:#fff;color:var(--blue);border-radius:6px;padding:0 8px;margin-left:6px;cursor:pointer;line-height:1.7}
 .w2-edit:hover{border-style:solid;background:#F2F8FE}
@@ -328,3 +328,4 @@ td.inp:hover,span.inp:hover{background:#F2F8FE}
 .witem.p2::after{content:'상도'}
 .witem.p3::after{content:'광택'}
 .witem.p4::after{content:'완료'}
+.work-line>b,.w2>b{display:inline-block;min-width:48px}
