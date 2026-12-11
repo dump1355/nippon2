@@ -126,7 +126,7 @@ a.card:hover{border-color:#C5CDD6;box-shadow:0 2px 8px rgba(15,23,42,.06);color:
 .tbl tbody.open tr.sub td{background:#F6FAFD;border-bottom:2px solid #C9D9E8}
 .tbl th.more,.tbl td.more{width:1%;white-space:nowrap;text-align:right}
 .dept{font-weight:700}
-.tbl tr.work td{padding-top:0;font-size:13px;line-height:1.5}
+.tbl tr.work td{padding-top:0;font-size:14.5px;line-height:1.5}
 .tbl tbody tr.rec:has(+ tr.work) td{border-bottom-color:transparent}
 .tbl tbody.open tr.work td{background:#EEF5FB}
 .tbl tbody:nth-of-type(even) tr.work td{background:#F8FAFC}

@@ -484,7 +484,7 @@
       const work2 = work2Col ? txt(d.rows[r][work2Col.c]) : '';
       if (work || work2Col) {
         const line = el('div', { class: 'work-line' }, [el('b', { text: '작업내용' }),
-          el('span', null, [work ? (tabDeptName() && d.inputOk ? workItems(d, r, disp(onlyDept(work))) : deptText(disp(onlyDept(work)), tabDept())) : document.createTextNode('-')])]);
+          el('span', null, [work ? workItems(d, r, disp(onlyDept(work))) : document.createTextNode('-')])]);
         if (work2Col) {
           // 직접 적은 추가 작업도 눌러서 작업중·완료 표시. 글 고치기는 ✎
           line.append(el('span', { class: 'w2' }, [
@@ -810,20 +810,23 @@
     out.push([cur, '']);
     return out;
   }
-  function workMarks(d, r) {
-    const k = rowKey(d, headOf(d), r), car = k && d.inputVals && d.inputVals[k];
+  const PAINT_LABEL = ['', '하도', '상도', '광택', '완료'];
+  // 항목 표시 저장처: 판금·도장·IR 탭 각자의 저장 공간 (SA 통합·Car Stock에서 눌러도 같은 곳에 저장 → 어디서 봐도 같음)
+  function storeOf(d, dept) {
+    if (tabDeptName() === dept && d.inputOk) return { where: d.inputWhere, get vals() { return d.inputVals; }, set vals(v) { d.inputVals = v; } };
+    return d.deptStores && d.deptStores[dept] || null;
+  }
+  function workMarks(st, key) {
+    const car = key && st.vals && st.vals[key];
     try { return JSON.parse((car && car[MARK] && car[MARK].v) || '{}') || {}; } catch (e) { return {}; }
   }
-  // 도장 탭: 항목마다 하도 → 상도 → 광택 → 완료(빗금) → 처음 (사용자 요청 12/11: 한 차 안에서도 항목마다 단계가 다름)
-  const PAINT_LABEL = ['', '하도', '상도', '광택', '완료'];
-  function workItems(d, r, text) {
-    const f = document.createDocumentFragment();
-    const base = tabDept();
-    const paint = tabDeptName() === '도장';
+  // 누르기: 도장 = 하도 → 상도 → 광택 → 완료(빗금) → 처음 / 판금·IR = 작업중 → 완료(빗금) → 처음
+  function itemSpans(f, text, dept, st, key) {
+    const paint = dept === '도장';
     const N = paint ? 5 : 3;
     const LABEL = paint ? PAINT_LABEL.map(x => x ? ' (' + x + ')' : '') : ['', ' (작업중)', ' (완료)'];
     const cls = v => 'witem ' + (paint ? 'p' : 's') + v;
-    const marks = workMarks(d, r);
+    const marks = workMarks(st, key);
     splitItems(text).forEach(([item, sep]) => {
       const name = item.trim();
       if (name && name !== '-') {
@@ -832,16 +835,16 @@
         const v0 = Math.min(N - 1, +marks[name] || 0);
         const sp = el('span', { class: cls(v0), role: 'button', tabindex: '0', text: name,
           title: paint ? '누르면: 하도 → 상도 → 광택 → 완료(빗금) → 처음' : '누르면: 작업중 → 완료(빗금) → 처음' });
-        if (base) sp.style.setProperty('--dc', base);
-        sp.setAttribute('aria-label', name + LABEL[v0]);
+        sp.style.setProperty('--dc', DEPT[dept]);
+        sp.setAttribute('aria-label', dept + ' ' + name + LABEL[v0]);
         const hit = e => {
           e.stopPropagation(); e.preventDefault();
-          const m = workMarks(d, r);
+          const m = workMarks(st, key);
           const next = ((+m[name] || 0) + 1) % N;
           if (next) m[name] = next; else delete m[name];
           sp.className = cls(next);
-          sp.setAttribute('aria-label', name + LABEL[next]);
-          saveMarks(d, r, m, () => { sp.className = cls(Math.min(N - 1, +workMarks(d, r)[name] || 0)); }, paint);
+          sp.setAttribute('aria-label', dept + ' ' + name + LABEL[next]);
+          saveMarks(st, key, m, () => { sp.className = cls(Math.min(N - 1, +workMarks(st, key)[name] || 0)); }, paint && /^bp\//.test(state.key));
         };
         sp.addEventListener('click', hit);
         sp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') hit(e); });
@@ -851,24 +854,39 @@
       } else if (item) f.append(document.createTextNode(item));
       if (sep) f.append(document.createTextNode(sep === '\n' ? ' / ' : sep));
     });
+  }
+  function workItems(d, r, text) {
+    const f = document.createDocumentFragment();
+    const key = rowKey(d, headOf(d), r);
+    const dn = tabDeptName();
+    if (dn) { const st = storeOf(d, dn); if (st && key) itemSpans(f, text, dn, st, key); else f.append(deptText(text, DEPT[dn])); return f; }
+    // SA 통합·Car Stock: '[판금] … [도장] … [IR] …' 부서마다 그 부서 저장처로
+    let dept = '';
+    String(text).split(/(\[(?:판금|도장|IR)\])/).forEach(part => {
+      if (!part) return;
+      const m = /^\[(판금|도장|IR)\]$/.exec(part);
+      if (m) { dept = m[1]; const sp = el('span', { class: 'dept', text: part }); sp.style.color = DEPT[dept]; f.append(sp); return; }
+      const st = dept && storeOf(d, dept);
+      if (st && key && part.trim()) itemSpans(f, part, dept, st, key);
+      else f.append(deptText(part, dept ? DEPT[dept] : ''));
+    });
     return f;
   }
   let markChain = Promise.resolve();
   let flowTimer = 0;
-  function saveMarks(d, r, m, undo, reflow) {
-    const key = rowKey(d, headOf(d), r);
-    if (!key) { undo(); toast('RO번호·차량번호가 없어 저장할 수 없습니다'); return; }
+  function saveMarks(st, key, m, undo, reflow) {
     const value = Object.keys(m).length ? JSON.stringify(m) : null;
+    const where = st.where;
     // 빠르게 여러 번 눌러도 순서대로 저장
     markChain = markChain.then(async () => {
       let res;
       try {
         const rq = await fetch('/api/input', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ book: d.inputWhere.book, tab: d.inputWhere.tab, key, col: MARK, value }) });
+          body: JSON.stringify({ book: where.book, tab: where.tab, key, col: MARK, value }) });
         res = await rq.json().catch(() => null);
       } catch (e) { res = null; }
       if (res && res.ok) {
-        d.inputVals = res.values || {};
+        st.vals = res.values || {};
         // 도장: 항목 단계가 바뀌면 공정 칸(하도 1 · 상도 1 …)도 다시 (연달아 누르면 마지막 한 번만)
         if (reflow) { clearTimeout(flowTimer); flowTimer = setTimeout(refreshFlow, 1200); }
         return;
@@ -877,9 +895,9 @@
       toast('저장 못 했습니다: ' + why((res && res.error) || 'offline'));
     });
     // 저장 응답 전에도 화면은 바로 바뀐 대로 (다시 그릴 때를 위해 미리 반영)
-    const car = Object.assign({}, d.inputVals[key]);
+    const car = Object.assign({}, st.vals && st.vals[key]);
     if (value) car[MARK] = { v: value, at: new Date().toISOString() }; else delete car[MARK];
-    d.inputVals = Object.assign({}, d.inputVals, { [key]: car });
+    st.vals = Object.assign({}, st.vals, { [key]: car });
   }
   // 공정 칸 다시 계산해서 다시 그림 (화면 위치는 그대로)
   async function refreshFlow() {
@@ -900,7 +918,21 @@
   const CS_PATH = '/api/tab?book=bp&tab=' + encodeURIComponent('Car Stock통합');
   async function loadTab(bk, name) {
     const d = await loadBase(bk, name);
-    return d.ok ? withInputs(bk, name, d) : d;
+    if (!d.ok) return d;
+    const out = await withInputs(bk, name, d);
+    // SA 통합·Car Stock 등: 작업내용 항목 표시는 판금·도장·IR 탭 저장처를 같이 씀 (사용자 요청 12/11)
+    if (!(bk === 'bp' && /^(판금|도장|IR)$/.test(name)) && headOf(out).head.some(h => /^작업내용/.test(h))) {
+      const ds = {};
+      await Promise.all(['판금', '도장', 'IR'].map(async dept => {
+        try {
+          const r = await fetch('/api/input?book=bp&tab=' + encodeURIComponent(dept), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+          const j = await r.json();
+          if (j && j.ok) ds[dept] = { where: { book: 'bp', tab: dept }, vals: j.values || {} };
+        } catch (e) { /* 보기만 */ }
+      }));
+      return Object.assign({}, out, { deptStores: ds });
+    }
+    return out;
   }
   async function loadBase(bk, name) {
     if (bk === 'bp' && name === '출고·정산 대기') { const cs = await api(CS_PATH); return cs.ok ? window.BpMerge.washedTab(await withFlow(window.BpMerge.activeOnly(cs), cs, null, true)) : cs; }
