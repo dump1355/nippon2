@@ -266,7 +266,7 @@
       return g;
     });
   }
-  const FACET_PREF = ['구역', '담당SA', '부서', '작업진행현황', '작업상태', 'RO상태'];
+  const FACET_PREF = ['공정', '구역', '담당SA', '부서', '작업진행현황', '작업상태', 'RO상태'];
   const FACET_ORDER = n => { const i = FACET_PREF.findIndex(p => n.startsWith(p)); return i < 0 ? 99 : i; };
 
   function renderTabPage(view, book, name, d) {
@@ -436,7 +436,7 @@
       if (g.mergeChecks && col.check) return;
       if (col === work2Col) return;
       if (work2Col && /^작업내용$/.test(col.name)) { longs.push(col); return; } // 넓은 화면에서도 작업내용은 아래 줄(눌러서 표시)로
-      if (col !== g.lead && !pick.has(col.name)) { longs.push(col); return; }
+      if (col !== g.lead && col.name !== '공정' && !pick.has(col.name)) { longs.push(col); return; }
       if (col === g.lead || (col.w <= room && !(g.limit != null && shown.length >= g.limit))) { shown.push(col); room -= col.w; } else { longs.push(col); room = -1; }
     });
     g.shownN = shown.length;
@@ -500,7 +500,7 @@
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { (state.lists || []).forEach(g => { g.limit = null; }); drawLists(); }, 150); });
   const textW = s => { let w = 0; for (const ch of s) w += /[가-힣]/.test(ch) ? 13.6 : /[A-Z0-9]/.test(ch) ? 8.4 : 7; return w; };
   // 목록 첫 줄에 보일 칸: 사용자가 고른 칸(이 기기에 기억) 또는 기본 핵심 칸
-  const KEY_COLS = /^(구역|RO번호|담당SA|RO상태|모델\/컬러|작업진행현황|작업상세진행현황|BP 진행|체류일수|숙박일|입고|출고|작업상태|SP |부서|작업자|작업중|오늘 작업완료|판금$|도장$|IR$|동시작업|작업완료$|F\/L 남은시간|함께 작업|현재위치|가정산|다시 보이기|처음 취소)/;
+  const KEY_COLS = /^(공정$|구역|RO번호|담당SA|RO상태|모델\/컬러|작업진행현황|작업상세진행현황|BP 진행|체류일수|숙박일|입고|출고|작업상태|SP |부서|작업자|작업중|오늘 작업완료|판금$|도장$|IR$|동시작업|작업완료$|F\/L 남은시간|함께 작업|현재위치|가정산|다시 보이기|처음 취소)/;
   const colKey = gi => 'bp.cols:' + state.key + ':' + gi;
   function pickedCols(g, gi) {
     try { const v = JSON.parse(localStorage.getItem(colKey(gi)) || 'null'); if (Array.isArray(v)) return new Set(v); } catch (e) { /* 무시 */ }
@@ -578,6 +578,7 @@
     const cls = [lead ? 'lead' : '', col.num ? 'num' : '', !col.wrap && !col.num ? 'nowrap' : '', raw.includes('\n') ? 'multi' : '', raw ? '' : 'blank'].filter(Boolean).join(' ');
     const td = el('td', { 'data-label': col.name, class: cls || null });
     if (col.input) return inputCell(td, d, r, col, raw);
+    if (col.name === '공정' && d.flow && d.flow.has(r)) return flowCell(td, d.flow.get(r));
     if (!raw) return td;
     if (col.check) { if (raw === 'TRUE') td.append(el('span', { class: 'chk', text: '✔', 'aria-label': '체크됨' })); else td.classList.add('blank'); return td; }
     if (PLATE.test(raw)) {
@@ -653,6 +654,17 @@
     document.body.append(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // 공정 흐름: 지금 단계 글자 + 6칸 점(끝남·지금·남음·해당 없음)
+  const FLOW_TONE = { 0: ['#DCEBFF', '#0F5AB0'], 1: ['#FFEBD6', '#B54708'], 2: ['#DCEBFF', '#0F5AB0'], 3: ['#EFE7FB', '#5B2A9E'], 4: ['#DDF4F1', '#0F766E'], 5: ['#FBE7F3', '#A3195B'], 6: ['#E3F5E9', '#17663A'] };
+  function flowCell(box, f) {
+    const tone = /대기$/.test(f.label) ? ['#EEF2F6', '#4A5563'] : FLOW_TONE[f.idx] || FLOW_TONE[0];
+    box.classList.add('flowcell');
+    box.append(el('span', { class: 'pill', style: 'background:' + tone[0] + ';color:' + tone[1], text: f.label }));
+    box.append(el('span', { class: 'flow', 'aria-label': f.steps.map(s => s.name + ' ' + ({ done: '끝남', now: '지금', wait: '남음', skip: '없음' })[s.st]).join(', ') },
+      f.steps.map(s => el('i', { class: 'fs ' + s.st, title: s.name + ' · ' + ({ done: '끝남', now: '지금', wait: '남음', skip: '해당 없음' })[s.st] }))));
+    return box;
   }
 
   // ---- '(입력)' 칸: 사이트에서 수기 입력, 사이트에만 저장 (사용자 결정 12/11, 시트에는 안 들어감) ----
@@ -854,10 +866,21 @@
     const d = await api('/api/tab?book=' + bk + '&tab=' + encodeURIComponent(name));
     if (bk !== 'bp' || !d.ok) return d;
     try {
-      if (name === 'Car Stock통합') return window.BpMerge.activeOnly(d);
-      if (/^(판금|도장|IR)$/.test(name)) { const cs = await api(CS_PATH); return cs.ok ? window.BpMerge.augmentDept(d, cs, name) : d; }
+      if (name === 'Car Stock통합') return withFlow(window.BpMerge.activeOnly(d), d);
+      if (/^(판금|도장|IR)$/.test(name)) { const cs = await api(CS_PATH); return cs.ok ? withFlow(window.BpMerge.augmentDept(d, cs, name), cs, name === '도장' ? d : null) : d; }
     } catch (e) { console.warn('합치기 실패', e); }
     return d;
+  }
+  // 공정 흐름 칸 (bp-merge.js flowMap): DMS작업현황 + 도장 작업상태(사이트 입력 포함)
+  async function withFlow(d, cs, paintTab) {
+    try {
+      const [dms, paint0] = await Promise.all([
+        api('/api/tab?book=bp&tab=' + encodeURIComponent('DMS작업현황')),
+        paintTab ? Promise.resolve(paintTab) : api('/api/tab?book=bp&tab=' + encodeURIComponent('도장')),
+      ]);
+      const paint = paint0.ok ? await withInputs('bp', '도장', paint0) : null;
+      return window.BpMerge.addFlowCol(d, window.BpMerge.flowMap(cs, dms.ok ? dms : null, paint));
+    } catch (e) { console.warn('공정 흐름 실패', e); return d; }
   }
 
   // ---- 화면 이동 ----

@@ -158,6 +158,109 @@
     return d.today;
   }
 
+
+  // ---- 공정 흐름 (사용자 설명 12/11) ----
+  // 입고·RO → 상담완료 → 판금·IR 견적·탈착 → 도장(하도·상도·광택) → 판금 조립·진단 → (사고정비 있으면) IR 사고정비 → 세차 → SA 출고·가정산·인보이스
+  // 예외: 단순 교환은 판금 견적·탈착 없이 도장부터, 도장 중에 IR 사고정비가 같이 돌 수 있음.
+  // 재료: Car Stock통합(작업내용 [판금][도장][IR], 작업진행현황·상세 = DMS 마지막 작업, 작업완료 = 세차방, 가정산·인보이스),
+  //       DMS작업현황(RO별 판금·도장·IR 작업중/작업완료), 도장 탭 작업상태(하지작업중·광택대기 등).
+  const STEPS = ['견적·탈착', '도장', '조립·진단', '사고정비', '세차', '출고·정산'];
+  function flowOne(x) {
+    const P = x.dms.판금 || '', A = x.dms.도장 || '', I = x.dms.IR || '';
+    const lastD = x.last.dept, lastOn = /작업\s*중/.test(x.last.state), lastDone = /완료/.test(x.last.state);
+    const needPanel = x.need.판금, needPaint = x.need.도장, needIR = x.need.IR;
+    const ps = x.paintState || '';
+    const both = x.gajung && x.invoice;
+    let idx, label, also = [];
+    const paintOn = A === '작업중' || /하지|도장중|상도|광택중|조립후광택/.test(ps) || (lastD === '도장' && lastOn);
+    const paintDone = !needPaint || A === '작업완료' || /광택완료/.test(ps) || (lastD === '도장' && lastDone)
+      || (!paintOn && (lastD === '판금' || lastD === '사고정비') && A === '작업완료');
+    if (x.washed) { idx = 5; label = both ? '완료' : !x.gajung ? '출고·가정산 대기' : '인보이스 대기'; if (both) idx = 6; }
+    else if (!paintDone) {
+      if (paintOn) {
+        idx = 1; label = '도장' + (ps && !/대기$/.test(ps) ? ' · ' + ps : '');
+        if (I === '작업중') also.push(3);
+        if (P === '작업중') also.push(0);
+      } else if (P === '작업중' || I === '작업중' || (lastOn && (lastD === '판금' || lastD === '사고정비'))) {
+        idx = 0; label = '견적·탈착';
+      } else if (P === '작업완료' || I === '작업완료' || !needPanel) {
+        idx = 1; label = ps && /대기/.test(ps) ? ps : '도장 대기';
+      } else { idx = 0; label = '작업 대기'; }
+    } else if (needPaint) {
+      // 도장이 끝난 뒤: 판금 조립·진단 → IR 사고정비 → 세차
+      if (lastD === '판금' && lastOn) { idx = 2; label = '조립·진단'; }
+      else if ((lastD === '사고정비' || lastD === 'IR') && lastOn) { idx = 3; label = '사고정비'; }
+      else if (lastD === '판금' && lastDone) { idx = needIR ? 3 : 4; label = needIR ? '사고정비 대기' : '세차 대기'; }
+      else if (lastD === '사고정비' || lastD === 'IR') { idx = 4; label = '세차 대기'; }
+      else if (needPanel) { idx = 2; label = '조립 대기'; }
+      else if (needIR) { idx = 3; label = '사고정비 대기'; }
+      else { idx = 4; label = '세차 대기'; }
+    } else {
+      // 도장 없는 차(판금만·IR만)
+      if (lastOn) { idx = lastD === '판금' ? 2 : 3; label = lastD === '판금' ? '판금 작업' : '사고정비'; }
+      else if (lastDone || P === '작업완료' || I === '작업완료') { idx = 4; label = '세차 대기'; }
+      else { idx = 0; label = '작업 대기'; }
+    }
+    const need = [needPanel || needIR, needPaint, needPanel, needIR, true, true];
+    const steps = STEPS.map((name, i) => ({ name, st: !need[i] ? 'skip' : i < idx ? 'done' : i === idx || also.includes(i) ? 'now' : 'wait' }));
+    if (label === '완료') steps.forEach(st => { if (st.st !== 'skip') st.st = 'done'; });
+    return { label, idx, steps };
+  }
+  function flowMap(cs, dms, paint) {
+    const x = csInfo(cs);
+    const col = n => x.t.col(n);
+    const cWork = x.c.work, cDept = col('작업진행현황'), cState = col('작업상세진행현황');
+    const byRo = new Map();
+    if (dms && dms.rows) {
+      const t = table(dms), ro = t.col('RO번호'), cols = { 판금: t.col('판금'), 도장: t.col('도장'), IR: t.col('IR') };
+      if (ro >= 0) for (let r = t.H + 1; r < dms.rows.length; r++) {
+        const k = String(dms.rows[r][ro] || '').trim();
+        if (k) byRo.set(k, { 판금: cols.판금 >= 0 ? String(dms.rows[r][cols.판금]).trim() : '', 도장: cols.도장 >= 0 ? String(dms.rows[r][cols.도장]).trim() : '', IR: cols.IR >= 0 ? String(dms.rows[r][cols.IR]).trim() : '' });
+      }
+    }
+    const paintBy = new Map();
+    if (paint && paint.rows) {
+      const t = table(paint), ro = t.col('RO번호'), st = t.col('작업상태 (입력)');
+      if (ro >= 0 && st >= 0) for (let r = t.H + 1; r < paint.rows.length; r++) paintBy.set(String(paint.rows[r][ro] || '').trim(), String(paint.rows[r][st] || '').trim());
+    }
+    const out = new Map();
+    x.body.forEach(r => {
+      const row = cs.rows[r];
+      const ro = String(row[x.c.ro] || '').trim();
+      const work = String(row[cWork] || '');
+      const tags = { 판금: /\[판금\]/.test(work), 도장: /\[도장\]/.test(work), IR: /\[IR\]/.test(work) };
+      const dm = byRo.get(ro) || {};
+      if (!tags.판금 && !tags.도장 && !tags.IR) { tags.판금 = !!dm.판금 && dm.판금 !== '-'; tags.도장 = !!dm.도장 && dm.도장 !== '-'; tags.IR = !!dm.IR && dm.IR !== '-'; if (!tags.판금 && !tags.도장 && !tags.IR) tags.도장 = true; }
+      const inv = String(row[x.c.inv] || '');
+      out.set(keyOf(ro, row[x.c.plate]), flowOne({
+        need: tags, dms: dm, paintState: paintBy.get(ro) || '',
+        last: { dept: cDept >= 0 ? String(row[cDept] || '').trim() : '', state: cState >= 0 ? String(row[cState] || '').trim() : '' },
+        washed: String(row[x.c.done]).toUpperCase() === 'TRUE', gajung: /가정산\s*\d/.test(inv), invoice: INV.test(inv),
+      }));
+    });
+    return out;
+  }
+  // 목록에 '공정' 칸을 차량번호 바로 오른쪽에 끼워 넣음 (d.flow: 줄 번호 → 흐름)
+  function addFlowCol(d, fm) {
+    const t = table(d);
+    const ro = t.col('RO번호'), pl = t.col('차량번호');
+    if (pl < 0) return d;
+    const at = pl <= 1 ? pl + 1 : 0; // 차량번호가 앞쪽이면 그 옆, 아니면 맨 앞 (좁은 화면에서도 보이게)
+    const out = Object.assign({}, d, { rows: d.rows.map(r => { const a = r.slice(); a.splice(at, 0, ''); return a; }),
+      st: d.st.map(r => { const a = r.slice(); a.splice(at, 0, r[pl]); return a; }),
+      widths: d.widths.slice(), merges: d.merges.map(m => (m[1] >= at ? [m[0], m[1] + 1, m[2], m[3]] : m[1] + m[3] > at ? [m[0], m[1], m[2], m[3] + 1] : m)), flow: new Map() });
+    out.widths.splice(at, 0, 130);
+    out.rows[t.H][at] = '공정';
+    for (let r = t.H + 1; r < out.rows.length; r++) {
+      const f = fm.get(keyOf(ro >= 0 ? out.rows[r][ro >= at ? ro + 1 : ro] : '', out.rows[r][pl]));
+      if (!f) continue;
+      out.rows[r][at] = f.label;
+      out.flow.set(r, f);
+    }
+    if (d.today) out.today = d.today;
+    return out;
+  }
+
   // '완료' 메뉴: Car Stock통합에서 작업완료 + 인보이스 둘 다 끝난 차, 인보이스 최근 순
   function invoiceKey(s) {
     const m = /인보이스\s*(\d{1,2})\/(\d{1,2})\s*(\d{1,2}):(\d{2})/.exec(String(s || ''));
@@ -184,5 +287,5 @@
     };
   }
 
-  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey, recount, markToday, isToday };
+  root.BpMerge = { activeOnly, augmentDept, doneTab, invoiceKey, recount, markToday, isToday, flowOne, flowMap, addFlowCol, STEPS };
 })(typeof window !== 'undefined' ? window : globalThis);

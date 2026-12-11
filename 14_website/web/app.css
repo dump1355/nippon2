@@ -308,3 +308,10 @@ td.inp:hover,span.inp:hover{background:#F2F8FE}
 .w2 b{font-weight:500;color:var(--mute);font-size:11.5px;margin-right:8px}
 .w2-edit{font:inherit;font-size:12px;border:1px dashed #B7C4D1;background:#fff;color:var(--blue);border-radius:6px;padding:0 8px;margin-left:6px;cursor:pointer;line-height:1.7}
 .w2-edit:hover{border-style:solid;background:#F2F8FE}
+/* 공정 흐름 점: 견적·탈착 → 도장 → 조립·진단 → 사고정비 → 세차 → 출고·정산 */
+.flowcell{white-space:nowrap}
+.flow{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle}
+.flow .fs{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid #B7C4D1;background:#fff}
+.flow .fs.done{background:#17663A;border-color:#17663A}
+.flow .fs.now{background:#F2A900;border-color:#C98A00;box-shadow:0 0 0 2px rgba(242,169,0,.25)}
+.flow .fs.skip{border-style:dashed;border-color:#D5DCE3;background:transparent}

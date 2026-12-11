@@ -59,3 +59,26 @@ console.log('recount ok');
   if (d.rows[1][3] !== '금일입고 1대') throw new Error('chip ' + JSON.stringify(d.rows[1]));
   console.log('today ok');
 }
+
+// 공정 흐름
+{
+  const F = o => BpMerge.flowOne(Object.assign({ need: { 판금: true, 도장: true, IR: true }, dms: {}, paintState: '', last: { dept: '', state: '' }, washed: false, gajung: false, invoice: false }, o));
+  const L = o => F(o).label;
+  const eq = (a, b, m) => { if (a !== b) throw new Error(m + ': ' + a + ' != ' + b); };
+  eq(L({}), '작업 대기', '시작 전');
+  eq(L({ dms: { 판금: '작업중' }, last: { dept: '판금', state: '작업 중' } }), '견적·탈착', '탈착');
+  eq(L({ dms: { 판금: '작업완료' }, last: { dept: '판금', state: '완료' } }), '도장 대기', '탈착 끝');
+  eq(L({ need: { 판금: false, 도장: true, IR: false } }), '도장 대기', '단순교환은 도장부터');
+  const p = F({ dms: { 판금: '작업완료', 도장: '작업중', IR: '작업중' }, paintState: '하지작업중', last: { dept: '도장', state: '작업 중' } });
+  eq(p.label, '도장 · 하지작업중', '도장 중'); eq(p.steps[3].st, 'now', '사고정비 병행'); eq(p.steps[0].st, 'done', '탈착 끝남');
+  eq(L({ dms: { 도장: '작업완료' }, last: { dept: '도장', state: '완료' } }), '조립 대기', '도장 끝');
+  eq(L({ dms: { 도장: '작업완료', 판금: '작업중' }, last: { dept: '판금', state: '작업 중' } }), '조립·진단', '조립');
+  eq(L({ dms: { 도장: '작업완료', 판금: '작업완료' }, last: { dept: '판금', state: '완료' } }), '사고정비 대기', '조립 끝');
+  eq(L({ need: { 판금: true, 도장: true, IR: false }, dms: { 도장: '작업완료', 판금: '작업완료' }, last: { dept: '판금', state: '완료' } }), '세차 대기', 'IR 없음');
+  eq(L({ dms: { 도장: '작업완료', IR: '작업중' }, last: { dept: '사고정비', state: '작업 중' } }), '사고정비', 'IR');
+  eq(L({ washed: true }), '출고·가정산 대기', '세차 끝');
+  eq(L({ washed: true, gajung: true }), '인보이스 대기', '가정산 끝');
+  const done = F({ washed: true, gajung: true, invoice: true });
+  eq(done.label, '완료', '끝'); eq(done.steps[5].st, 'done', '모두 끝');
+  console.log('flow ok');
+}
