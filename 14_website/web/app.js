@@ -356,6 +356,19 @@
       return el('section', { class: 'panel' }, [el('div', { class: 'list-head' }, headKids), listTable(d, g, gi, rows)]);
     }));
     fitSubs();
+    // 그래도 옆으로 넘치면 위 줄 칸을 하나씩 아래 줄로 내림 (실제 너비로 확인)
+    let again = false;
+    box.querySelectorAll('.tbl-wrap').forEach(w => {
+      const g = state.lists[+w.dataset.gi];
+      if (!g || w.scrollWidth <= w.clientWidth + 2 || g.shownN <= 2) return;
+      const ths = [...w.querySelectorAll('thead th')];
+      const extra = ths.length - g.shownN; // '표시' 칸
+      const lastW = extra ? ths[ths.length - 1].offsetWidth : 0;
+      let fit = ths.slice(0, g.shownN).filter(th => th.offsetLeft + th.offsetWidth + lastW <= w.clientWidth).length;
+      g.limit = Math.max(2, Math.min(fit, g.shownN - 1));
+      again = true;
+    });
+    if (again) drawLists();
   }
   function cmp(a, b) {
     const na = parseFloat(a.replace(/,/g, '')), nb = parseFloat(b.replace(/,/g, ''));
@@ -388,8 +401,9 @@
     g.cols.forEach(col => {
       if (g.mergeChecks && col.check) return;
       if (col.long) { longs.push(col); return; }
-      if (col === g.lead || col.w <= room) { shown.push(col); room -= col.w; } else { longs.push(col); room = -1; }
+      if (col === g.lead || (col.w <= room && !(g.limit != null && shown.length >= g.limit))) { shown.push(col); room -= col.w; } else { longs.push(col); room = -1; }
     });
+    g.shownN = shown.length;
     const s = state.sort && state.sort.gi === gi ? state.sort : null;
     const ths = shown.map(col => el('th', { scope: 'col', class: col.num ? 'num' : null, onclick: () => { state.sort = { gi, c: col.c, dir: s && s.c === col.c ? -s.dir : 1 }; drawLists(); } }, [
       col.acc && !plainBg(col.acc) ? el('span', { class: 'acc', style: 'background:' + col.acc, 'aria-hidden': 'true' }) : null,
@@ -405,7 +419,7 @@
         const on = checks.filter(c => txt(d.rows[r][c.c]) === 'TRUE');
         tds.push(el('td', { 'data-label': '표시', class: on.length ? null : 'blank' }, on.map(c => el('span', { class: 'tag ' + tagTone(c.name), text: c.name }))));
       }
-      const subs = longs.map(col => [col.name, txt(d.rows[r][col.c])]).filter(x => x[1]);
+      const subs = longs.map(col => [col.name, txt(d.rows[r][col.c])]).filter(x => x[1] && x[1] !== 'FALSE').map(([k, v]) => [k, v === 'TRUE' ? '✔' : v]);
       const tb = el('tbody', { class: subs.length ? 'has-sub' : null }, [el('tr', { class: 'rec' }, tds)]);
       if (subs.length) {
         tb.append(el('tr', { class: 'sub' }, [el('td', { colspan: String(ncols) }, [el('div', { class: 'longs' },
@@ -413,14 +427,14 @@
       }
       table.append(tb);
     });
-    return el('div', { class: 'tbl-wrap' }, [table]);
+    return el('div', { class: 'tbl-wrap', 'data-gi': String(gi) }, [table]);
   }
   // 아래 줄(긴 글) 너비를 보이는 화면 폭에 맞춤 — 표가 옆으로 넓어도 글이 잘리지 않게
   function fitSubs() {
     document.querySelectorAll('.tbl-wrap').forEach(w => w.style.setProperty('--vw', Math.max(240, w.clientWidth - 24) + 'px'));
   }
   let rz = 0;
-  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawLists, 150); });
+  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { (state.lists || []).forEach(g => { g.limit = null; }); drawLists(); }, 150); });
   const textW = s => { let w = 0; for (const ch of s) w += /[가-힣]/.test(ch) ? 13.6 : /[A-Z0-9]/.test(ch) ? 8.4 : 7; return w; };
   const tagTone = n => /F\/L|취소/.test(n) ? 't0' : /XEV/.test(n) ? 't1' : /완료/.test(n) ? 't2' : /Recall|리콜/.test(n) ? 't3' : '';
   function listCell(d, r, col, lead) {
