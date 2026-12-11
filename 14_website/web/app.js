@@ -147,7 +147,7 @@
     const spans = spanMap(d);
     const isLabel = (r, c) => {
       const v = txt(d.rows[r][c]);
-      return v && v.length <= 30 && !/^[\d.,%\-]+(대|건|원|명)?$/.test(v) && lum(sty(d, r, c)[0]) < 0.62;
+      return v && v.length <= 30 && !/^[\d.,%\-]+(대|건|원|명)?$/.test(v) && !/\d\s*(대|건|%)$/.test(v) && !/^(갱신|←)|→$/.test(v) && !isCheck(v) && lum(sty(d, r, c)[0]) < 0.62;
     };
     const filled = r => d.rows[r].some(v => txt(v) !== '');
     const labelRow = r => r > 0 && d.rows[r].some((_, c) => isLabel(r, c));
