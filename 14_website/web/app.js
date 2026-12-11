@@ -442,8 +442,8 @@
     if (checks.length) room -= 140;
     const pick = pickedCols(g, gi);
     const shown = [], longs = [];
-    // 판금·도장·IR: '작업내용2 (입력)'은 작업내용 줄 옆에 붙여 보여 줌 (사용자 요청 12/11)
-    const work2Col = tabDeptName() && d.inputOk ? g.cols.find(c => c.input && /^작업내용2/.test(c.name)) : null;
+    // 판금·도장·IR: '작업내용2 (입력)'(도장)·'추가작업 (입력)'(판금·IR)은 작업내용 아래 '추가' 줄로 (사용자 요청 12/11)
+    const work2Col = tabDeptName() && d.inputOk ? g.cols.find(c => c.input && /^(작업내용2|추가작업)/.test(c.name)) : null;
     g.cols.forEach(col => {
       if (g.mergeChecks && col.check) return;
       if (col === work2Col) return;
