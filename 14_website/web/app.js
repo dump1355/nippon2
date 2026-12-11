@@ -40,11 +40,17 @@
     return data;
   }
   const why = e => REASONS[e] || (e === 'offline' ? '서버에 연결하지 못함 (로그인이 끝났으면 새로고침)' : String(e || '알 수 없음'));
+  function addVirtual() {
+    const t = state.tabs.bp || [];
+    if (!t.some(x => x.name === '완료')) t.push({ name: '완료', color: '#17663A', virtual: true });
+    state.tabs.bp = t;
+  }
   async function loadTabs() {
     await Promise.all(BOOKS.map(async b => {
       const d = await api('/api/tab?book=' + b.id);
       if (d.ok && d.tabs && d.tabs.length) state.tabs[b.id] = d.tabs;
     }));
+    addVirtual();
   }
 
   // ---- 접힘 상태는 이 기기에만 기억 ----
@@ -304,6 +310,7 @@
       view.querySelector('.top').insertBefore(btn, view.querySelector('.top .search'));
       view.append(box);
     }
+    if (d.siteNote) view.append(el('p', { class: 'site-note', text: d.siteNote }));
     state.lists = parseLists(d, H);
     state.filters = {};
     view.append(el('div', { id: 'lists', class: 'lists' }));
@@ -621,6 +628,19 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
+  // 계양B/P: 작업완료+인보이스 끝난 차는 '완료' 메뉴로, 그 전까지는 판금·도장·IR·Car Stock에 보이게 (bp-merge.js)
+  const CS_PATH = '/api/tab?book=bp&tab=' + encodeURIComponent('Car Stock통합');
+  async function loadTab(bk, name) {
+    if (bk === 'bp' && name === '완료') { const cs = await api(CS_PATH); return cs.ok ? window.BpMerge.doneTab(cs) : cs; }
+    const d = await api('/api/tab?book=' + bk + '&tab=' + encodeURIComponent(name));
+    if (bk !== 'bp' || !d.ok) return d;
+    try {
+      if (name === 'Car Stock통합') return window.BpMerge.activeOnly(d);
+      if (/^(판금|도장|IR)$/.test(name)) { const cs = await api(CS_PATH); return cs.ok ? window.BpMerge.augmentDept(d, cs, name) : d; }
+    } catch (e) { console.warn('합치기 실패', e); }
+    return d;
+  }
+
   // ---- 화면 이동 ----
   let seq = 0;
   async function go() {
@@ -652,7 +672,7 @@
     renderMenu();
     view.replaceChildren(el('p', { class: 'muted', text: '시트에서 불러오는 중… (처음엔 몇 초 걸립니다)' }));
     setNote('wait', '불러오는 중…');
-    const d = await api('/api/tab?book=' + bk + '&tab=' + encodeURIComponent(name));
+    const d = await loadTab(bk, name);
     if (my !== seq) return;
     state.tab = d.ok ? d : null;
     view.replaceChildren();
@@ -671,6 +691,7 @@
     });
     window.addEventListener('hashchange', go);
     BOOKS.forEach(b => { state.tabs[b.id] = b.fallback.map(name => ({ name, color: '' })); });
+    addVirtual();
     renderMenu();
     go();
     await loadTabs();
@@ -681,7 +702,7 @@
   // 다른 탭도 뒤에서 미리 받아 둠 (메뉴를 누르면 바로 보이게). 한 번에 2개씩만.
   async function warmUp() {
     const list = [];
-    BOOKS.forEach(b => (state.tabs[b.id] || []).forEach(t => list.push('/api/tab?book=' + b.id + '&tab=' + encodeURIComponent(t.name))));
+    BOOKS.forEach(b => (state.tabs[b.id] || []).filter(t => !t.virtual).forEach(t => list.push('/api/tab?book=' + b.id + '&tab=' + encodeURIComponent(t.name))));
     let i = 0;
     const worker = async () => { while (i < list.length) { const p = list[i++]; if (!memo.has(p)) await api(p); } };
     await Promise.all([worker(), worker()]);

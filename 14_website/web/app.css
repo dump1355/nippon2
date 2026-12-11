@@ -181,6 +181,9 @@ a.card:hover{border-color:#C5CDD6;box-shadow:0 2px 8px rgba(15,23,42,.06);color:
 .tag-gray{background:#EEF2F6;color:var(--ink2)}
 .car-head .tag{font-size:12.5px;padding:3px 9px}
 
+/* 사이트에서 합친 내용 안내 */
+.site-note{margin:0;padding:8px 12px;border-radius:8px;background:#E6F0F8;color:var(--blue-ink);font-size:12.5px}
+
 /* 접는 위 현황 · 시트 설명 */
 .summary{display:flex;flex-direction:column;gap:12px}
 .summary.hide{display:none}
