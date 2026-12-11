@@ -1,4 +1,4 @@
-// 계양 B/P 현황 — 두 시트(SA 통합 입고리스트, 계양B/P작업현황)의 보이는 탭을 시트 모양 그대로 보여 줌 (보기만)
+// 계양 B/P 현황 — 두 시트(SA 통합 입고리스트, 계양B/P작업현황)의 보이는 탭을 읽어서 카드·목록으로 보여 줌 (보기만)
 // 주소: #sa/통합목록, #bp/Car Stock통합, 차량 상세는 #car/12가3456
 // 데이터: /api/tab?book=sa|bp(&tab=이름) — 글자·배경색·글자색·굵기·병합·칸 너비. 차량 상세는 /api/sa-list.
 (function () {
@@ -21,7 +21,7 @@
     sheet_bad: '시트 응답이 이상함 (시트 쪽 web_tab 기능을 아직 안 올렸을 수 있음)',
   };
 
-  const state = { key: DEFAULT, open: loadOpen(), tab: null, query: '', tabs: {} };
+  const state = { key: DEFAULT, open: loadOpen(), tab: null, query: '', tabs: {}, lists: [], filters: {}, sort: null };
   const memo = new Map(); // 1분 동안 같은 탭은 다시 묻지 않음
 
   // ---- 데이터 ----
@@ -90,7 +90,6 @@
         onclick: () => { state.open[b.id] = !open; saveOpen(); renderMenu(); },
       }, [
         el('span', { class: 'arrow', style: 'color:' + b.arrow, text: open ? '▾' : '▸', 'aria-hidden': 'true' }),
-        el('span', { class: 'dot', style: 'background:' + b.color, 'aria-hidden': 'true' }),
         el('span', { class: 'grow', text: b.name }),
       ]));
       if (!open) return;
@@ -99,7 +98,7 @@
         const key = b.id + '/' + t.name;
         const on = key === state.key;
         list.append(el('a', { class: 'leaf' + (on ? ' on' : ''), href: keyHref(key), 'aria-current': on ? 'page' : null }, [
-          el('span', { class: 'tabdot', style: 'background:' + (t.color || 'transparent'), 'aria-hidden': 'true' }),
+          el('span', { class: 'tabdot', style: t.color ? 'background:' + t.color : null, 'aria-hidden': 'true' }),
           el('span', { class: 'grow', text: t.name }),
         ]));
       });
@@ -107,110 +106,336 @@
     });
   }
 
-  // ---- 탭 화면 (시트 모양 그대로) ----
+  // ---- 탭 화면: 위 현황은 카드·작은 표로, 아래 목록은 읽기 쉬운 표로 ----
+  // 시트 칸 모양을 그대로 따라 하지 않고, 받은 글자·색을 다시 정리해서 보여 줌.
+  const txt = v => String(v == null ? '' : v).trim();
+  const isCheck = v => v === 'TRUE' || v === 'FALSE';
+  function lum(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return 1;
+    const n = parseInt(m[1], 16);
+    return (0.2126 * (n >> 16 & 255) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255)) / 255;
+  }
+  function plainBg(hex) { // 흰색·아주 옅은 회색 줄무늬는 '색 없음'
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return true;
+    const n = parseInt(m[1], 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    return Math.max(r, g, b) - Math.min(r, g, b) < 14 && lum(hex) > 0.9;
+  }
+  const sty = (d, r, c) => d.styles[d.st[r] && d.st[r][c]] || [];
+
+  // 병합 정보: 칸 (r,c) 가 몇 칸 넓이인지
+  function spanMap(d) {
+    const m = new Map();
+    d.merges.forEach(([r, c, , nc]) => m.set(r + ',' + c, nc));
+    return m;
+  }
+
+  // 위 현황(고정 줄 중 머리글 위) 해석
+  // 진한 배경의 짧은 글자 = 이름표. 바로 아래 줄들이 값. 값 줄이 1개면 카드, 여러 개면 작은 표.
+  function parseSummary(d, H) {
+    const out = { title: '', chips: [], notes: [], blocks: [] };
+    if (H <= 0) return out;
+    const spans = spanMap(d);
+    const isLabel = (r, c) => {
+      const v = txt(d.rows[r][c]);
+      return v && v.length <= 30 && !/^[\d.,%\-]+(대|건|원|명)?$/.test(v) && lum(sty(d, r, c)[0]) < 0.62;
+    };
+    const filled = r => d.rows[r].some(v => txt(v) !== '');
+    const labelRow = r => r > 0 && d.rows[r].some((_, c) => isLabel(r, c));
+
+    // 0번 줄: 제목 + 곁들인 글
+    const r0 = d.rows[0].map((v, c) => [c, txt(v)]).filter(x => x[1]);
+    if (r0.length) { out.title = r0[0][1]; r0.slice(1).forEach(([c, v]) => addChip(out, v, sty(d, 0, c))); }
+
+    let r = 1;
+    while (r < H) {
+      if (!filled(r)) { r++; continue; }
+      if (!labelRow(r)) {
+        d.rows[r].forEach((v, c) => { if (txt(v)) addChip(out, txt(v), sty(d, r, c)); });
+        r++;
+        continue;
+      }
+      // 이름표 줄 → 이어지는 값 줄
+      const L = r;
+      const vals = [];
+      r++;
+      while (r < H && filled(r) && !labelRow(r)) vals.push(r++);
+      // 이름표들을 붙어 있는 묶음으로 나눔
+      const labels = [];
+      d.rows[L].forEach((v, c) => { if (txt(v)) labels.push({ c, w: spans.get(L + ',' + c) || 1, text: txt(v), bg: sty(d, L, c)[0] }); });
+      const groups = [];
+      labels.forEach(l => {
+        const g = groups[groups.length - 1];
+        const prev = g && g[g.length - 1];
+        if (prev && l.c <= prev.c + prev.w) g.push(l); else groups.push([l]);
+      });
+      groups.forEach(g => {
+        const valueAt = (row, l) => { for (let c = l.c; c < l.c + l.w; c++) { const v = txt(d.rows[row][c]); if (v) return { v, st: sty(d, row, c) }; } return null; };
+        const rows = vals.filter(row => g.some(l => valueAt(row, l)));
+        if (rows.length <= 1) {
+          const items = g.map(l => ({ label: l.text, acc: l.bg, value: rows.length ? valueAt(rows[0], l) : null }));
+          // 첫 칸이 '줄 이름'(숫자 없는 값)이고 나머지가 숫자면 → 카드가 아니라 묶음 제목으로
+          let title = '';
+          const hasNum = it => it.value && /\d/.test(it.value.v);
+          if (items.length >= 3 && !hasNum(items[0]) && items.slice(1).filter(hasNum).length >= items.length / 2) {
+            const f = items.shift();
+            title = f.label + (f.value ? ' · ' + f.value.v : '');
+          }
+          out.blocks.push({ type: 'cards', title, items });
+        } else {
+          out.blocks.push({ type: 'mini', head: g.map(l => l.text), acc: g[0].bg,
+            rows: rows.map(row => ({ total: /^(전체|합계)$/.test(txt(d.rows[row][g[0].c])), cells: g.map(l => { const x = valueAt(row, l); return x ? x.v : ''; }) })) });
+        }
+      });
+    }
+    // 연달아 나온 카드 묶음은 한 줄로 합침
+    const merged = [];
+    out.blocks.forEach(b => {
+      const last = merged[merged.length - 1];
+      if (b.type === 'cards' && last && last.type === 'cards' && !b.title && !last.title) last.items.push(...b.items); else merged.push(b);
+    });
+    out.blocks = merged;
+    return out;
+  }
+  function addChip(out, v, st) {
+    if (isCheck(v) || v.startsWith('←')) return;
+    if (/^갱신|\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2}/.test(v) && v.length <= 40) { out.chips.push({ meta: true, text: v }); return; }
+    if (v.length > 40) { out.notes.push(v); return; }
+    const m = /^(.*?[^\d\s])\s*(\d[\d,.]*\s*(?:대|건|%|명|원)?)(.*)$/.exec(v);
+    out.chips.push({ label: m ? m[1] : v, num: m ? m[2] : '', rest: m ? m[3] : '', bg: plainBg(st[0]) ? '' : st[0], fg: plainBg(st[0]) ? '' : st[1] });
+  }
+
+  // 아래 목록 해석: 빈 머리글 칸으로 나뉜 표 묶음마다 칸 종류를 정함
+  function parseLists(d, H) {
+    const head = d.rows[H] || [];
+    const body = [];
+    for (let r = H + 1; r < d.rows.length; r++) body.push(r);
+    const ncol = d.widths.length;
+    const colVals = c => body.map(r => txt(d.rows[r][c])).filter(v => v !== '');
+    const groups = [];
+    let cur = null;
+    for (let c = 0; c < ncol; c++) {
+      const name = txt(head[c]).replace(/\s*\n\s*/g, ' ');
+      const vals = colVals(c);
+      if (!name && !vals.length) { cur = null; continue; } // 빈 칸 = 표 사이 구분
+      if (!cur) { cur = { cols: [] }; groups.push(cur); }
+      if (!vals.length) continue; // 값이 하나도 없는 칸은 숨김
+      cur.cols.push({ c, name: name || '(이름 없음)', vals, acc: sty(d, H, c)[0] });
+    }
+    return groups.filter(g => g.cols.length).map(g => {
+      const rows = body.filter(r => g.cols.some(col => txt(d.rows[r][col.c]) !== ''));
+      const many = g.cols.length > 6;
+      g.cols.forEach(col => {
+        const v = col.vals;
+        const len = v.reduce((a, s) => a + s.length, 0) / v.length;
+        const max = Math.max(...v.map(s => s.length));
+        col.check = v.every(isCheck);
+        col.plate = v.filter(s => PLATE.test(s)).length >= v.length * 0.6;
+        col.num = !col.check && v.every(s => /^-?[\d,.]+\s*(%|대|일|원|건)?$/.test(s));
+        col.long = many && !col.plate && (len > 18 || max > 40);
+        col.wrap = max > 16 || v.some(s => s.includes('\n'));
+        // 화면에 필요한 대략의 칸 너비(px): 머리글과 값 90% 길이 중 큰 쪽
+        const ws = v.map(s => textW(s.split('\n')[0])).sort((a, b) => a - b);
+        col.w = Math.min(col.wrap ? 200 : 320, Math.max(textW(name) * 0.93 + (col.acc ? 12 : 0), ws[Math.floor(ws.length * 0.9)] || 0)) + 26;
+        // 같은 배경색이 이 칸 대부분이면 '입력 칸 표시'일 뿐 → 무시. 드문 색만 강조로 씀
+        const cnt = {};
+        rows.forEach(r => { if (txt(d.rows[r][col.c])) { const bg = sty(d, r, col.c)[0]; cnt[bg] = (cnt[bg] || 0) + 1; } });
+        col.commonBg = new Set(Object.keys(cnt).filter(k => cnt[k] > v.length * 0.5));
+        const distinct = new Set(v);
+        col.facet = !col.check && !col.num && distinct.size >= 2 && distinct.size <= 10 && distinct.size <= v.length * 0.6 && max <= 12 && v.length >= 4;
+      });
+      const checks = g.cols.filter(c => c.check);
+      g.mergeChecks = checks.length >= 2;
+      g.rows = rows;
+      g.lead = g.cols.find(c => c.plate) || g.cols[0];
+      const fc = g.cols.filter(c => c.facet && c !== g.lead).sort((a, b) => FACET_ORDER(a.name) - FACET_ORDER(b.name));
+      g.facets = fc.filter(c => FACET_ORDER(c.name) < 99).slice(0, 2);
+      if (!g.facets.length) g.facets = fc.slice(0, 1);
+      return g;
+    });
+  }
+  const FACET_PREF = ['구역', '담당SA', '부서', '작업진행현황', '작업상태', 'RO상태'];
+  const FACET_ORDER = n => { const i = FACET_PREF.findIndex(p => n.startsWith(p)); return i < 0 ? 99 : i; };
+
   function renderTabPage(view, book, name, d) {
     const b = BOOKS.find(x => x.id === book);
     document.title = name + ' · 계양 B/P 현황';
+    const H = d.ok ? Math.max(0, (d.frozen || 1) - 1) : 0;
+    const sum = d.ok ? parseSummary(d, H) : null;
     view.append(el('div', { class: 'top' }, [
       el('div', { class: 'top-text' }, [
-        el('div', { class: 'crumb', text: (b ? b.name : '') + ' › ' + name }),
+        el('div', { class: 'crumb', text: b ? b.name : '' }),
         el('h1', { text: name }),
+        sum && sum.title && sum.title !== name ? el('div', { class: 'subtitle', text: sum.title }) : null,
       ]),
-      el('label', { class: 'search' }, [
+      d.ok ? el('label', { class: 'search' }, [
         svgSearch(),
         el('input', { id: 'search', type: 'search', placeholder: '차량번호 · RO번호 · 이름', 'aria-label': '이 탭에서 검색',
-          oninput: e => { state.query = e.target.value; drawGrid(); } }),
-      ]),
-      el('button', { class: 'btn', type: 'button', text: '엑셀 내려받기', onclick: downloadCsv }),
+          oninput: e => { state.query = e.target.value; drawLists(); } }),
+      ]) : null,
+      d.ok ? el('button', { class: 'btn', type: 'button', text: '엑셀 내려받기', onclick: downloadCsv }) : null,
     ]));
     if (!d.ok) {
       view.append(el('section', { class: 'panel pad' }, [el('p', { class: 'muted', text: '이 탭을 불러오지 못했습니다: ' + why(d.error) })]));
       return;
     }
-    view.append(el('div', { class: 'row-count', id: 'rowCount' }));
-    view.append(el('div', { class: 'sheet-wrap', id: 'sheetWrap' }));
-    drawGrid();
+    // 이름-값 두 칸짜리 탭(설정 등)
+    if (d.frozen === 0 && d.widths.length <= 3) {
+      const dl = el('dl', { class: 'kv' });
+      d.rows.forEach(r => { const k = txt(r[0]); if (!k && !txt(r[1])) return; dl.append(el('dt', { text: k || ' ' }), el('dd', { text: r.slice(1).map(txt).filter(Boolean).join('  ·  ') || '-' })); });
+      view.append(el('section', { class: 'panel' }, [dl]));
+      return;
+    }
+    renderSummary(view, book, sum);
+    state.lists = parseLists(d, H);
+    state.filters = {};
+    view.append(el('div', { id: 'lists', class: 'lists' }));
+    drawLists();
   }
 
-  // 검색어가 있으면 고정 행(위 현황판·머리글) 아래 줄 중 맞는 줄만
-  function visibleRows() {
-    const d = state.tab;
+  function renderSummary(view, book, s) {
+    if (s.chips.length) {
+      view.append(el('div', { class: 'chips' }, s.chips.map(c => c.meta
+        ? el('span', { class: 'chip meta', text: c.text })
+        : el('span', { class: 'chip', style: c.bg ? 'background:' + c.bg + ';border-color:transparent;color:' + c.fg : null },
+          [c.label ? document.createTextNode(c.label) : null, c.num ? el('b', { text: c.num, style: c.fg ? 'color:' + c.fg : null }) : null, c.rest ? document.createTextNode(c.rest) : null]))));
+    }
+    s.notes.forEach(n => view.append(el('p', { class: 'notes-line', text: n })));
+    const minis = [];
+    const flushMinis = () => { if (minis.length) { view.append(el('div', { class: 'minis' }, minis.splice(0))); } };
+    s.blocks.forEach(bk => {
+      if (bk.type === 'mini') { minis.push(miniTable(bk)); return; }
+      flushMinis();
+      if (bk.title) view.append(el('h3', { class: 'group-title', text: bk.title }));
+      view.append(el('div', { class: 'cards' }, bk.items.map(it => card(book, it))));
+    });
+    flushMinis();
+  }
+  function card(book, it) {
+    const open = /▶\s*탭\s*열기/.test(it.label);
+    const label = it.label.replace(/\s*▶.*$/, '');
+    const lines = it.value ? it.value.v.split('\n') : ['-'];
+    const big = lines[0];
+    const textish = big.length > 9 && !/^[\d,.]+/.test(big);
+    const tabOk = open && (state.tabs[book] || []).some(t => t.name === label);
+    const kids = [
+      el('div', { class: 'card-label', text: label }),
+      el('div', { class: 'card-value' + (textish ? ' text' : big.length > 9 ? ' long' : ''), text: big }),
+      lines.length > 1 ? el('div', { class: 'card-more', text: lines.slice(1).join('\n') }) : null,
+    ];
+    const css = '--acc:' + (it.acc || '#9AA5B1');
+    return tabOk ? el('a', { class: 'card', href: keyHref(book + '/' + label), style: css, title: label + ' 탭 열기' }, kids)
+      : el('div', { class: 'card', style: css }, kids);
+  }
+  function miniTable(bk) {
+    const t = el('table');
+    t.append(el('thead', null, [el('tr', null, bk.head.map(h => el('th', { text: h })))]));
+    t.append(el('tbody', null, bk.rows.map(r => el('tr', { class: r.total ? 'total' : null }, r.cells.map(v => el('td', { text: v }))))));
+    return el('div', { class: 'mini', style: 'border-top:3px solid ' + (bk.acc || 'var(--line)') }, [t]);
+  }
+
+  // 검색·필터·정렬을 적용해 목록 다시 그리기
+  function drawLists() {
+    const d = state.tab, box = document.getElementById('lists');
+    if (!d || !box) return;
     const q = state.query.trim().toLowerCase().replace(/\s+/g, '');
-    const all = d.rows.map((_, i) => i);
-    if (!q) return all;
-    return all.filter(i => i < d.frozen || d.rows[i].some(v => String(v).toLowerCase().replace(/\s+/g, '').includes(q)));
+    const single = state.lists.length === 1;
+    box.replaceChildren(...state.lists.map((g, gi) => {
+      let rows = g.rows.filter(r => !q || g.cols.some(col => txt(d.rows[r][col.c]).toLowerCase().replace(/\s+/g, '').includes(q)));
+      const f = state.filters[gi] || {};
+      const pre = rows;
+      rows = rows.filter(r => g.facets.every(col => !f[col.c] || txt(d.rows[r][col.c]) === f[col.c]));
+      const s = state.sort && state.sort.gi === gi ? state.sort : null;
+      if (s) rows = rows.slice().sort((a, b) => cmp(txt(d.rows[a][s.c]), txt(d.rows[b][s.c])) * s.dir);
+      const headKids = [
+        el('h2', { text: single ? '목록' : g.cols.map(c => c.name).slice(0, 2).join(' · ') }),
+        el('span', { class: 'count', text: rows.length === g.rows.length ? g.rows.length + '줄' : g.rows.length + '줄 중 ' + rows.length + '줄' }),
+      ];
+      if (g.facets.length) headKids.push(el('div', { class: 'filters' }, facetChips(d, g, gi, pre)));
+      return el('section', { class: 'panel' }, [el('div', { class: 'list-head' }, headKids), listTable(d, g, gi, rows)]);
+    }));
+    fitSubs();
   }
-
-  function drawGrid() {
-    const d = state.tab;
-    const wrap = document.getElementById('sheetWrap');
-    if (!d || !d.ok || !wrap) return;
-    const rows = visibleRows();
-    const filtering = rows.length !== d.rows.length;
-    const cols = d.widths.length;
-
-    // 병합: 검색 중에는 고정 행 안의 병합만 씀
-    const span = new Map(), covered = new Set();
-    d.merges.forEach(([r, c, nr, nc]) => {
-      if (filtering && r + nr > d.frozen) return;
-      span.set(r + ',' + c, [nr, nc]);
-      for (let i = r; i < r + nr; i++) for (let j = c; j < c + nc; j++) if (i !== r || j !== c) covered.add(i + ',' + j);
-    });
-
-    const table = el('table', { class: 'sheet' });
-    const cg = el('colgroup');
-    d.widths.forEach(w => cg.append(el('col', { style: 'width:' + Math.max(24, w) + 'px' })));
-    table.append(cg);
-    table.style.width = d.widths.reduce((a, w) => a + Math.max(24, w), 0) + 'px';
-
-    const head = el('thead'), body = el('tbody');
-    rows.forEach(ri => {
-      const tr = el('tr');
-      for (let ci = 0; ci < cols; ci++) {
-        if (covered.has(ri + ',' + ci)) continue;
-        tr.append(gridCell(d, ri, ci, span.get(ri + ',' + ci)));
-      }
-      (ri < d.frozen ? head : body).append(tr);
-    });
-    if (d.frozen > 0 && head.lastChild) head.lastChild.classList.add('stick'); // 칸 이름 줄은 내려도 보이게
-    table.append(head, body);
-    wrap.replaceChildren(table);
-    const n = d.rows.length - d.frozen, m = rows.length - d.frozen;
-    document.getElementById('rowCount').textContent = filtering ? n + '줄 중 ' + m + '줄' : n + '줄';
+  function cmp(a, b) {
+    const na = parseFloat(a.replace(/,/g, '')), nb = parseFloat(b.replace(/,/g, ''));
+    if (!isNaN(na) && !isNaN(nb) && /^-?[\d,.]/.test(a) && /^-?[\d,.]/.test(b)) return na - nb;
+    if (!a) return 1; if (!b) return -1;
+    return a.localeCompare(b, 'ko');
   }
-
-  function gridCell(d, ri, ci, sp) {
-    const raw = String(d.rows[ri][ci] == null ? '' : d.rows[ri][ci]);
-    const [bg, fg, bold, size, align] = d.styles[d.st[ri][ci]] || [];
-    let css = '';
-    if (bg && bg.toLowerCase() !== '#ffffff') css += 'background:' + bg + ';';
-    if (fg && fg.toLowerCase() !== '#000000') css += 'color:' + fg + ';';
-    if (String(bold) === '1') css += 'font-weight:700;';
-    const pt = parseFloat(size);
-    if (pt && pt !== 10) css += 'font-size:' + Math.round(pt * 1.25) + 'px;';
-    if (align === 'center' || align === 'right') css += 'text-align:' + align + ';';
-    const td = el('td', { style: css || null, colspan: sp && sp[1] > 1 ? String(sp[1]) : null, rowspan: sp && sp[0] > 1 ? String(sp[0]) : null });
-    if (raw === 'TRUE') { td.append(el('span', { class: 'chk on', text: '✔', 'aria-label': '체크됨' })); return td; }
-    if (raw === 'FALSE') { td.append(el('span', { class: 'chk', 'aria-label': '체크 안 됨' })); return td; }
-    if (ri >= d.frozen && PLATE.test(raw)) {
-      td.append(el('a', { class: 'plate', href: '#car/' + encodeURIComponent(raw.replace(/\s+/g, '')), text: raw }));
-    } else {
-      td.textContent = raw;
-    }
-    if (raw.includes('\n')) td.classList.add('multi');
-    // 시트처럼: 오른쪽 칸이 비어 있으면 긴 글자가 옆 칸으로 넘쳐 보이게
-    else if (raw && !sp && align !== 'center' && align !== 'right') {
-      // 시트처럼: 오른쪽 칸이 비어 있으면 긴 글자가 그 빈 칸들까지만 넘쳐 보이게
-      let w = Math.max(24, d.widths[ci]) - 10, k = ci + 1;
-      while (k < d.widths.length && d.rows[ri][k] === '') { w += Math.max(24, d.widths[k]); k++; }
-      if (k > ci + 1) {
-        td.classList.add('spill');
-        const box = el('span', { class: 'spillbox', style: 'width:' + w + 'px' });
-        box.append(...td.childNodes);
-        td.append(box);
+  function facetChips(d, g, gi, rows) {
+    const out = [];
+    const f = state.filters[gi] || (state.filters[gi] = {});
+    g.facets.forEach((col, k) => {
+      if (k) out.push(el('span', { class: 'fsep', 'aria-hidden': 'true' }));
+      const cnt = new Map();
+      rows.forEach(r => { const v = txt(d.rows[r][col.c]); if (v) cnt.set(v, (cnt.get(v) || 0) + 1); });
+      const pick = v => { f[col.c] = f[col.c] === v ? '' : v; drawLists(); };
+      out.push(el('button', { class: 'fchip' + (f[col.c] ? '' : ' on'), type: 'button', onclick: () => pick(''), text: col.name + ' 전체' }));
+      [...cnt.entries()].forEach(([v, n]) => out.push(el('button', { class: 'fchip' + (f[col.c] === v ? ' on' : ''), type: 'button', 'aria-pressed': String(f[col.c] === v), onclick: () => pick(v) },
+        [document.createTextNode(v), el('span', { text: String(n) })])));
+    });
+    return out;
+  }
+  function listTable(d, g, gi, rows) {
+    if (!rows.length) return el('div', { class: 'empty', text: state.query ? '찾는 줄이 없습니다' : '비어 있습니다' });
+    // 화면 폭에 들어가는 칸만 위 줄에, 나머지는 아래 줄에 '이름 값'으로 (옆으로 밀려 잘리지 않게)
+    const phone = window.matchMedia('(max-width: 820px)').matches;
+    let room = phone ? Infinity : Math.max(600, (document.getElementById('lists') || document.body).clientWidth - 2);
+    const checks = g.mergeChecks ? g.cols.filter(c => c.check) : [];
+    if (checks.length) room -= 140;
+    const shown = [], longs = [];
+    g.cols.forEach(col => {
+      if (g.mergeChecks && col.check) return;
+      if (col.long) { longs.push(col); return; }
+      if (col === g.lead || col.w <= room) { shown.push(col); room -= col.w; } else { longs.push(col); room = -1; }
+    });
+    const s = state.sort && state.sort.gi === gi ? state.sort : null;
+    const ths = shown.map(col => el('th', { scope: 'col', class: col.num ? 'num' : null, onclick: () => { state.sort = { gi, c: col.c, dir: s && s.c === col.c ? -s.dir : 1 }; drawLists(); } }, [
+      col.acc && !plainBg(col.acc) ? el('span', { class: 'acc', style: 'background:' + col.acc, 'aria-hidden': 'true' }) : null,
+      document.createTextNode(col.name),
+      s && s.c === col.c ? el('span', { class: 'sort', text: s.dir > 0 ? '▲' : '▼' }) : null,
+    ]));
+    if (checks.length) ths.push(el('th', { scope: 'col', text: '표시' }));
+    const table = el('table', { class: 'tbl' }, [el('thead', null, [el('tr', null, ths)])]);
+    const ncols = ths.length;
+    rows.forEach(r => {
+      const tds = shown.map(col => listCell(d, r, col, col === g.lead));
+      if (checks.length) {
+        const on = checks.filter(c => txt(d.rows[r][c.c]) === 'TRUE');
+        tds.push(el('td', { 'data-label': '표시', class: on.length ? null : 'blank' }, on.map(c => el('span', { class: 'tag ' + tagTone(c.name), text: c.name }))));
       }
-    }
-    if (raw.length > 12) td.title = raw;
+      const subs = longs.map(col => [col.name, txt(d.rows[r][col.c])]).filter(x => x[1]);
+      const tb = el('tbody', { class: subs.length ? 'has-sub' : null }, [el('tr', { class: 'rec' }, tds)]);
+      if (subs.length) {
+        tb.append(el('tr', { class: 'sub' }, [el('td', { colspan: String(ncols) }, [el('div', { class: 'longs' },
+          subs.map(([k, v]) => el('div', null, [el('b', { text: k }), document.createTextNode(v)])))])]));
+      }
+      table.append(tb);
+    });
+    return el('div', { class: 'tbl-wrap' }, [table]);
+  }
+  // 아래 줄(긴 글) 너비를 보이는 화면 폭에 맞춤 — 표가 옆으로 넓어도 글이 잘리지 않게
+  function fitSubs() {
+    document.querySelectorAll('.tbl-wrap').forEach(w => w.style.setProperty('--vw', Math.max(240, w.clientWidth - 24) + 'px'));
+  }
+  let rz = 0;
+  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawLists, 150); });
+  const textW = s => { let w = 0; for (const ch of s) w += /[가-힣]/.test(ch) ? 13.6 : /[A-Z0-9]/.test(ch) ? 8.4 : 7; return w; };
+  const tagTone = n => /F\/L|취소/.test(n) ? 't0' : /XEV/.test(n) ? 't1' : /완료/.test(n) ? 't2' : /Recall|리콜/.test(n) ? 't3' : '';
+  function listCell(d, r, col, lead) {
+    const raw = txt(d.rows[r][col.c]);
+    const [bg, fg, bold] = sty(d, r, col.c);
+    const cls = [lead ? 'lead' : '', col.num ? 'num' : '', !col.wrap && !col.num ? 'nowrap' : '', raw.includes('\n') ? 'multi' : '', raw ? '' : 'blank'].filter(Boolean).join(' ');
+    const td = el('td', { 'data-label': col.name, class: cls || null });
+    if (!raw) return td;
+    if (col.check) { if (raw === 'TRUE') td.append(el('span', { class: 'chk', text: '✔', 'aria-label': '체크됨' })); else td.classList.add('blank'); return td; }
+    if (PLATE.test(raw)) { td.append(el('a', { class: 'plate', href: '#car/' + encodeURIComponent(raw.replace(/\s+/g, '')), text: raw })); return td; }
+    const colored = !plainBg(bg) && !col.commonBg.has(bg);
+    if (colored) { td.append(el('span', { class: 'pill', style: 'background:' + bg + ';color:' + (fg || '#262626'), text: raw })); return td; }
+    td.textContent = raw;
+    if (fg && lum(fg) > 0.12 && lum(fg) < 0.75 && !/^#(000000|212838|263338|262626)$/i.test(fg) && Math.abs(parseInt(fg.slice(1, 3), 16) - parseInt(fg.slice(5, 7), 16)) > 60) td.style.color = fg;
+    if (String(bold) === '1' && !lead) td.style.fontWeight = '500';
     return td;
   }
 
@@ -261,7 +486,9 @@
   function downloadCsv() {
     const d = state.tab;
     if (!d || !d.ok) return;
-    const lines = visibleRows().map(i => d.rows[i].map(csvCell).join(','));
+    const q = state.query.trim().toLowerCase().replace(/\s+/g, '');
+    const rows = d.rows.filter((r, i) => !q || i < d.frozen || r.some(v => String(v).toLowerCase().replace(/\s+/g, '').includes(q)));
+    const lines = rows.map(r => r.map(csvCell).join(','));
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const t = new Date();
     const ymd = t.getFullYear() + String(t.getMonth() + 1).padStart(2, '0') + String(t.getDate()).padStart(2, '0');
@@ -294,7 +521,7 @@
     }
     const book = BOOKS.some(b => b.id === hash[0]) ? hash[0] : null;
     const key = book && hash[1] ? book + '/' + hash.slice(1).join('/') : DEFAULT;
-    if (state.key !== key) state.query = '';
+    if (state.key !== key) { state.query = ''; state.sort = null; }
     state.key = key;
     const [bk, ...rest] = key.split('/');
     const name = rest.join('/');
@@ -307,10 +534,10 @@
     state.tab = d.ok ? d : null;
     view.replaceChildren();
     renderTabPage(view, bk, name, d);
-    if (state.query) { const s = document.getElementById('search'); if (s) { s.value = state.query; drawGrid(); } }
+    if (state.query) { const s = document.getElementById('search'); if (s) { s.value = state.query; drawLists(); } }
     const at = d.fetchedAt ? new Date(d.fetchedAt) : new Date();
     setNote(d.ok ? 'live' : 'sample', d.ok
-      ? '실제 시트 그대로 · 받은 시각 ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0') + ' (1분마다 새로 받음, 보기만)'
+      ? '실제 시트 데이터 · 받은 시각 ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0') + ' (1분마다 새로 받음, 보기만)'
       : '불러오지 못함: ' + why(d.error));
   }
 

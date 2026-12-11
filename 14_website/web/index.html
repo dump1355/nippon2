@@ -5,25 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>계양 B/P 현황</title>
-<link rel="stylesheet" href="app.css?v=1211b">
-<script src="sa-data.js?v=1211b" defer></script>
-<script src="app.js?v=1211b" defer></script>
+<link rel="icon" href="favicon.png">
+<link rel="preload" href="assets/fonts/BMWTypeNextKr-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/BMWTypeNextKr-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css?v=1211c">
+<script src="sa-data.js?v=1211c" defer></script>
+<script src="app.js?v=1211c" defer></script>
 </head>
 <body>
 <div class="layout">
   <nav class="side" aria-label="메뉴">
     <div class="brand">
-      <div class="logo" aria-hidden="true">BP</div>
-      <div class="brand-name">계양 B/P 현황</div>
+      <img class="roundel" src="assets/img/bmw-roundel.png" alt="" width="36" height="36">
+      <div class="brand-text">
+        <div class="brand-name">계양 B/P 현황</div>
+        <div class="brand-sub">Body &amp; Paint</div>
+      </div>
       <button id="menuBtn" class="menu-btn" type="button" aria-expanded="false" aria-controls="tree">메뉴</button>
     </div>
     <div id="tree" class="tree"></div>
-    <div class="side-foot">시트 두 개의 보이는 탭을 그대로 보여 줍니다 (보기만).<br>고치기는 아직 시트에서 합니다.</div>
+    <div class="side-foot">
+      <p>시트 두 개를 읽어서 보여 줍니다 (보기만).<br>고치기는 아직 시트에서 합니다.</p>
+      <img class="claim" src="assets/img/bmw-claim.png" alt="" width="150">
+    </div>
   </nav>
 
   <main class="main">
-    <div id="dataNote" class="data-note sample" role="status">불러오는 중…</div>
-
+    <div id="dataNote" class="data-note wait" role="status">불러오는 중…</div>
     <div id="view"></div>
   </main>
 </div>
