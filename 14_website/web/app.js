@@ -1,5 +1,6 @@
 // 계양 B/P 현황 — 한 페이지 트리 메뉴 뼈대
-// 메뉴(MENU)는 시트 탭 구성과 같게 둔다. 화면 데이터는 loadPage()가 가져온다.
+// 메뉴(MENU)는 시트 탭 구성과 같게 둔다. 화면 데이터는 loadPage()/loadCar()가 가져온다.
+// 주소: #sa-list 처럼 화면 id, 차량 상세는 #car/12가%203456
 (function () {
   'use strict';
 
@@ -11,27 +12,31 @@
   ];
   const DEFAULT_PAGE = 'sa-home';
   const CARD_COLORS = ['#0F172A', '#1D4ED8', '#C2410C', '#166534'];
+  const DEPT_TAG = { '판금': 'tag-pan', '도장': 'tag-do', 'IR': 'tag-ir' };
+  const PLATE = /^\d{2,3}[가-힣]\s?\d{4}$/; // 차량번호 모양이면 상세로 가는 링크로 그림
 
-  const state = {
-    sel: DEFAULT_PAGE,
-    open: loadOpen(),
-    page: null,
-    query: '',
-  };
+  const state = { sel: DEFAULT_PAGE, open: loadOpen(), page: null, query: '' };
 
   // ---- 데이터 ----
-  // 지금은 예시 데이터. 3일차(DB)부터는 fetch('/api/page/' + id) 로 바꾼다.
+  // 지금은 예시 데이터. 3일차(DB)부터는 fetch('/api/page/' + id), fetch('/api/car/' + plate) 로 바꾼다.
   async function loadPage(id) {
     const p = window.SAMPLE.pages[id];
     return p ? Object.assign({ id }, p) : null;
   }
-  function groupOf(id) {
-    return MENU.find(g => g.items.includes(id));
+  async function loadCar(plate) {
+    const c = window.SAMPLE.cars[plate];
+    if (c) return Object.assign({ plate }, c);
+    // 상세 자료가 없는 예시 차: 목록 줄에서 찾은 값만 보여 줌
+    for (const id in window.SAMPLE.pages) {
+      const p = window.SAMPLE.pages[id];
+      const i = p.cols.indexOf('차량번호');
+      const r = i < 0 ? null : p.rows.find(x => x[i] === plate);
+      if (r) return { plate, basic: p.cols.map((h, k) => [h, r[k]]) };
+    }
+    return null;
   }
-  function titleOf(id) {
-    const p = window.SAMPLE.pages[id];
-    return p ? p.title : id;
-  }
+  function groupOf(id) { return MENU.find(g => g.items.includes(id)); }
+  function titleOf(id) { const p = window.SAMPLE.pages[id]; return p ? p.title : id; }
 
   // ---- 접힘 상태는 이 기기에만 기억 ----
   function loadOpen() {
@@ -61,7 +66,13 @@
     (children || []).forEach(c => { if (c != null) n.append(c); });
     return n;
   }
+  const carHref = plate => '#car/' + encodeURIComponent(plate);
+  function cell(v) {
+    const s = String(v == null ? '' : v);
+    return PLATE.test(s) ? el('td', null, [el('a', { class: 'plate', href: carHref(s), text: s })]) : el('td', { text: s });
+  }
 
+  // ---- 왼쪽 메뉴 ----
   function renderMenu() {
     const box = document.getElementById('tree');
     box.replaceChildren();
@@ -82,9 +93,7 @@
       g.items.forEach(id => {
         const on = id === state.sel;
         const n = counts[id] || '';
-        list.append(el('a', {
-          class: 'leaf' + (on ? ' on' : ''), href: '#' + id, 'aria-current': on ? 'page' : null,
-        }, [
+        list.append(el('a', { class: 'leaf' + (on ? ' on' : ''), href: '#' + id, 'aria-current': on ? 'page' : null }, [
           el('span', { class: 'grow', text: titleOf(id) }),
           n ? el('span', { class: 'badge', text: n, 'aria-label': n + '대' }) : null,
         ]));
@@ -93,6 +102,7 @@
     });
   }
 
+  // ---- 목록 화면 ----
   function filteredRows() {
     const p = state.page;
     if (!p) return [];
@@ -101,43 +111,158 @@
     return p.rows.filter(r => r.some(v => String(v).toLowerCase().replace(/\s+/g, '').includes(q)));
   }
 
-  function renderPage() {
+  function renderPage(view) {
     const p = state.page;
     const g = groupOf(state.sel);
-    document.getElementById('crumb').textContent = (g ? g.name : '') + ' › ' + (p ? p.title : '');
-    document.getElementById('title').textContent = p ? p.title : '화면을 찾을 수 없습니다';
-    document.getElementById('desc').textContent = p ? p.desc : '';
     document.title = (p ? p.title + ' · ' : '') + '계양 B/P 현황';
+    view.append(el('div', { class: 'top' }, [
+      el('div', { class: 'top-text' }, [
+        el('div', { class: 'crumb', text: (g ? g.name : '') + ' › ' + (p ? p.title : '') }),
+        el('h1', { text: p ? p.title : '화면을 찾을 수 없습니다' }),
+        el('div', { class: 'desc', text: p ? p.desc : '' }),
+      ]),
+      el('label', { class: 'search' }, [
+        svgSearch(),
+        el('input', { id: 'search', type: 'search', placeholder: '차량번호 · RO번호', 'aria-label': '이 표에서 검색',
+          oninput: e => { state.query = e.target.value; renderTable(); } }),
+      ]),
+      el('button', { class: 'btn', type: 'button', text: '엑셀 내려받기', onclick: downloadCsv }),
+    ]));
+    if (!p) return;
 
-    const cards = document.getElementById('cards');
-    cards.replaceChildren();
-    (p ? p.cards : []).forEach((c, i) => {
-      cards.append(el('div', { class: 'card' }, [
-        el('div', { class: 'card-label', text: c[0] }),
-        el('div', { class: 'card-value', style: 'color:' + CARD_COLORS[i % 4], text: c[1] }),
-      ]));
-    });
+    view.append(el('section', { class: 'cards', 'aria-label': '요약' }, p.cards.map((c, i) => el('div', { class: 'card' }, [
+      el('div', { class: 'card-label', text: c[0] }),
+      el('div', { class: 'card-value', style: 'color:' + CARD_COLORS[i % 4], text: c[1] }),
+    ]))));
 
-    document.getElementById('tableTitle').textContent = p ? p.tableTitle : '';
+    const table = el('section', { class: 'panel grow-panel' }, [
+      el('div', { class: 'panel-head' }, [el('span', { text: p.tableTitle }), el('span', { id: 'rowCount', class: 'row-count' })]),
+      el('div', { class: 'table-wrap' }, [el('table', { class: 't' }, [el('thead', { id: 'thead' }), el('tbody', { id: 'tbody' })])]),
+    ]);
+    if (p.bars) {
+      view.append(el('div', { class: 'split' }, [table, renderBars(p.bars)]));
+    } else {
+      view.append(table);
+    }
     renderTable();
+  }
+
+  function renderBars(bars) {
+    const max = Math.max(1, ...bars.items.map(b => b[1]));
+    return el('section', { class: 'panel side-panel' }, [
+      el('div', { class: 'panel-head' }, [el('span', { text: bars.title })]),
+      el('div', { class: 'bars' }, bars.items.map(([name, now, done, color]) => el('div', null, [
+        el('div', { class: 'bar-label' }, [
+          el('span', null, [el('span', { class: 'dot', style: 'background:' + color, 'aria-hidden': 'true' }), ' ' + name]),
+          el('span', { text: now + ' / 오늘 완료 ' + done }),
+        ]),
+        el('div', { class: 'bar-track' }, [el('div', { class: 'bar-fill', style: 'width:' + Math.round(now / max * 100) + '%;background:' + color })]),
+      ]))),
+    ]);
   }
 
   function renderTable() {
     const p = state.page;
     const head = document.getElementById('thead');
     const body = document.getElementById('tbody');
-    head.replaceChildren();
+    if (!p || !head) return;
+    head.replaceChildren(el('tr', null, p.cols.map(h => el('th', { scope: 'col', text: h }))));
     body.replaceChildren();
-    if (!p) return;
-    head.append(el('tr', null, p.cols.map(h => el('th', { scope: 'col', text: h }))));
     const rows = filteredRows();
-    rows.forEach(r => body.append(el('tr', null, r.map(v => el('td', { text: String(v) })))));
+    rows.forEach(r => body.append(el('tr', null, r.map(cell))));
     if (!rows.length) {
       body.append(el('tr', null, [el('td', { class: 'empty', colspan: String(p.cols.length),
         text: state.query ? '검색 결과가 없습니다' : '차가 없습니다' })]));
     }
     document.getElementById('rowCount').textContent =
       state.query ? p.rows.length + '줄 중 ' + rows.length + '줄' : rows.length + '줄';
+  }
+
+  // ---- 차량 상세 (보기만) ----
+  function renderCar(view, plate, c) {
+    document.title = plate + ' · 계양 B/P 현황';
+    const back = state.page ? '#' + state.sel : '#' + DEFAULT_PAGE;
+    view.append(el('div', { class: 'crumb' }, [
+      el('a', { href: back, text: '‹ ' + (state.page ? state.page.title : '현황판') + '(으)로 돌아가기' }),
+    ]));
+    if (!c) {
+      view.append(el('section', { class: 'panel pad' }, [el('h1', { text: plate }), el('p', { class: 'desc', text: '이 차량의 자료를 찾지 못했습니다.' })]));
+      return;
+    }
+    if (c.basic) {
+      view.append(el('section', { class: 'panel pad' }, [
+        el('h1', { text: plate }),
+        defList(c.basic.filter(x => x[0] !== '차량번호')),
+        el('p', { class: 'muted', text: '예시 데이터에는 이 차의 보험·합의·DMS 이력이 없습니다. 실제 데이터를 붙이면 모든 차가 같은 모양으로 나옵니다.' }),
+      ]));
+      return;
+    }
+    const stayCls = c.stay >= 14 ? 'tag-red' : c.stay >= 7 ? 'tag-orange' : 'tag-gray';
+    view.append(el('section', { class: 'panel pad car-head' }, [
+      el('div', { class: 'car-title' }, [
+        el('div', { class: 'row-wrap' }, [
+          el('h1', { text: plate }),
+          el('span', { class: 'tag ' + stayCls, text: '체류 ' + c.stay + '일' }),
+          el('span', { class: 'tag tag-orange', text: c.status }),
+        ]),
+        el('div', { class: 'desc', text: [c.model, '컬러 ' + c.color, 'RO ' + c.ro, '담당 ' + c.sa, '입고 ' + c.inAt, '출고예정 ' + c.outPlan].join(' · ') }),
+      ]),
+      el('ol', { class: 'stages', 'aria-label': '진행 단계' }, c.stages.map(([name, st]) =>
+        el('li', { class: 'stage ' + st, 'aria-current': st === 'now' ? 'step' : null, text: name + (st === 'done' ? ' ✓' : '') }))),
+    ]));
+
+    view.append(el('div', { class: 'grid3' }, [
+      el('section', { class: 'panel pad' }, [el('h2', { class: 'h-ins', text: '보험' }), defList(c.insurance)]),
+      noteBox('고객과 합의한 내용', 'h-agree', c.agreement, ''),
+      noteBox('SA 전달사항', 'h-sa', c.saNote, 'note-yellow'),
+    ]));
+
+    view.append(el('div', { class: 'split' }, [
+      el('section', { class: 'panel grow-panel' }, [
+        el('div', { class: 'panel-head' }, [el('span', { text: 'DMS 작업 이력' })]),
+        el('div', { class: 'table-wrap' }, [el('table', { class: 't' }, [
+          el('thead', null, [el('tr', null, ['부서', '작업자', '작업명', '시작', '종료', '상태'].map(h => el('th', { scope: 'col', text: h })))]),
+          el('tbody', null, c.dms.map(r => el('tr', null, [
+            el('td', { class: DEPT_TAG[r[0]] ? 'dept ' + DEPT_TAG[r[0]] : '', text: r[0] }),
+            el('td', { text: r[1] }), el('td', { text: r[2] }), el('td', { text: r[3] }), el('td', { text: r[4] }),
+            el('td', null, [el('span', { class: 'tag ' + (r[5] === '완료' ? 'tag-green' : 'tag-orange'), text: r[5] })]),
+          ]))),
+        ])]),
+        el('div', { class: 'muted foot', text: 'DMS작업 탭에서 15분마다 갱신' }),
+      ]),
+      el('section', { class: 'panel pad side-panel' }, [
+        el('h2', { text: '부서 전달사항' }),
+        el('div', { class: 'dept-notes' }, c.deptNotes.map(([d, text, by]) => el('div', { class: 'dept-note' }, [
+          el('span', { class: 'tag ' + DEPT_TAG[d], text: d }),
+          text ? el('div', null, [document.createTextNode(text), el('div', { class: 'muted small', text: by })])
+               : el('div', { class: 'muted', text: '없음' }),
+        ]))),
+        el('p', { class: 'muted small', text: '전달사항 쓰기는 로그인을 붙인 뒤 추가합니다.' }),
+      ]),
+    ]));
+  }
+
+  function defList(pairs) {
+    const dl = el('dl', { class: 'dl' });
+    pairs.forEach(([k, v]) => { dl.append(el('dt', { text: k }), el('dd', { text: String(v == null || v === '' ? '-' : v) })); });
+    return dl;
+  }
+  function noteBox(title, hCls, note, boxCls) {
+    return el('section', { class: 'panel pad ' + boxCls }, [
+      el('h2', { class: hCls, text: title }),
+      note && note.text ? el('p', { class: 'note-text', text: note.text }) : el('p', { class: 'muted', text: '없음' }),
+      note && note.by ? el('div', { class: 'muted small', text: note.by }) : null,
+    ]);
+  }
+  function svgSearch() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const s = document.createElementNS(ns, 'svg');
+    s.setAttribute('width', '16'); s.setAttribute('height', '16'); s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('fill', 'none'); s.setAttribute('stroke', '#64748B'); s.setAttribute('stroke-width', '2'); s.setAttribute('aria-hidden', 'true');
+    const c = document.createElementNS(ns, 'circle'); c.setAttribute('cx', '11'); c.setAttribute('cy', '11'); c.setAttribute('r', '7');
+    const p = document.createElementNS(ns, 'path'); p.setAttribute('d', 'M20 20l-3.5-3.5');
+    s.append(c, p);
+    return s;
   }
 
   // ---- 엑셀 내려받기 (엑셀에서 한글이 깨지지 않게 BOM 붙인 CSV) ----
@@ -159,24 +284,33 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
-  // ---- 화면 이동 (#sa-list 처럼 주소 끝으로 기억 → 새로고침·즐겨찾기 가능) ----
+  // ---- 화면 이동 ----
   async function go() {
-    const id = decodeURIComponent(location.hash.slice(1)) || DEFAULT_PAGE;
-    state.sel = groupOf(id) ? id : DEFAULT_PAGE;
-    const g = groupOf(state.sel);
-    if (g && state.open[g.id] === false) { state.open[g.id] = true; saveOpen(); }
-    state.query = '';
-    document.getElementById('search').value = '';
-    state.page = await loadPage(state.sel);
+    const hash = decodeURIComponent(location.hash.slice(1));
+    const view = document.getElementById('view');
+    if (hash.startsWith('car/')) {
+      const plate = hash.slice(4);
+      if (!state.page) state.page = await loadPage(state.sel); // 상세로 바로 들어온 경우 메뉴 표시용
+      const c = await loadCar(plate);
+      view.replaceChildren();
+      renderCar(view, plate, c);
+    } else {
+      const id = hash || DEFAULT_PAGE;
+      state.sel = groupOf(id) ? id : DEFAULT_PAGE;
+      const g = groupOf(state.sel);
+      if (g && state.open[g.id] === false) { state.open[g.id] = true; saveOpen(); }
+      state.query = '';
+      state.page = await loadPage(state.sel);
+      view.replaceChildren();
+      renderPage(view);
+    }
     renderMenu();
-    renderPage();
+    window.scrollTo(0, 0);
     document.body.classList.remove('menu-open');
     document.getElementById('menuBtn').setAttribute('aria-expanded', 'false');
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('search').addEventListener('input', e => { state.query = e.target.value; renderTable(); });
-    document.getElementById('download').addEventListener('click', downloadCsv);
     document.getElementById('menuBtn').addEventListener('click', e => {
       const open = document.body.classList.toggle('menu-open');
       e.currentTarget.setAttribute('aria-expanded', String(open));

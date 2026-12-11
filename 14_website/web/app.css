@@ -1,6 +1,6 @@
 /* 계양 B/P 현황 — 디자인 시안 '한 페이지 트리 메뉴'와 같은 색·크기 */
 *{box-sizing:border-box}
-body{margin:0;background:#F3F5F8;color:#0F172A;font-family:system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+body{margin:0;word-break:keep-all;overflow-wrap:anywhere;background:#F3F5F8;color:#0F172A;font-family:system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 a{color:#1D4ED8;text-decoration:none}
 a:hover{color:#1E3A8A}
 
@@ -67,3 +67,41 @@ h1{margin:4px 0 0;font-size:24px}
   .main{padding:16px 14px 32px}
   .search{min-width:0;flex:1 1 200px}
 }
+
+/* 현황판 옆 막대, 차량 상세 */
+#view{display:flex;flex-direction:column;gap:18px}
+.split{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.grow-panel{flex:999 1 560px;min-width:0}
+.side-panel{flex:1 1 300px}
+.pad{padding:18px 20px}
+.bars{display:flex;flex-direction:column;gap:14px;padding:16px 18px;font-size:14px}
+.bar-label{display:flex;justify-content:space-between;gap:8px}
+.bar-label .dot{display:inline-block;vertical-align:middle}
+.bar-track{height:6px;background:#F1F5F9;border-radius:3px;margin-top:6px}
+.bar-fill{height:6px;border-radius:3px}
+a.plate{font-weight:700}
+.muted{color:#64748B;font-size:14px}
+.small{font-size:12.5px;margin-top:6px}
+.foot{padding:12px 18px;font-size:12.5px}
+.crumb a{font-size:14px}
+h2{margin:0 0 12px;font-size:15px}
+.h-ins{color:#7C2D12}.h-agree{color:#1E3A8A}.h-sa{color:#854D0E}
+.note-yellow{background:#FFFBEB;border-color:#FCD34D}
+.note-text{margin:0;font-size:14px;line-height:1.65}
+.car-head{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+.car-title{flex:1 1 320px}
+.car-title h1{margin:0;font-size:28px}
+.row-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.tag{display:inline-block;border-radius:6px;padding:2px 9px;font-size:12.5px;white-space:nowrap;height:fit-content}
+.tag-red{background:#FEE2E2;color:#B91C1C}.tag-orange{background:#FFEDD5;color:#9A3412}.tag-gray{background:#F1F5F9;color:#334155}.tag-green{background:#DCFCE7;color:#166534}
+.tag-pan{background:#FEE2E2;color:#B91C1C}.tag-do{background:#FFEDD5;color:#9A3412}.tag-ir{background:#EDE9FE;color:#6D28D9}
+td.dept{background:none;font-weight:500}td.dept.tag-pan{color:#B91C1C}td.dept.tag-do{color:#C2410C}td.dept.tag-ir{color:#6D28D9}
+.stages{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.stage{background:#F1F5F9;color:#475569;border-radius:999px;padding:6px 12px}
+.stage.done{background:#DCFCE7;color:#166534}
+.stage.now{background:#EA580C;color:#fff;font-weight:700}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.dl{margin:0;display:grid;grid-template-columns:96px 1fr;row-gap:8px;font-size:14px}
+.dl dt{color:#475569}.dl dd{margin:0}
+.dept-notes{display:flex;flex-direction:column;gap:12px;font-size:14px}
+.dept-note{display:flex;gap:10px}
