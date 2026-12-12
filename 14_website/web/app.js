@@ -1311,7 +1311,7 @@
     if (sig === tkSig) return;
     tkSig = sig;
     view.textContent = '';
-    if (!items.length) { view.append(el('span', { class: 'tk-empty', text: '오늘 입고·작업 소식이 아직 없습니다' })); return; }
+    if (!items.length) { view.append(el('span', { class: 'tk-empty', text: '오늘 입고·도장완료·작업완료 소식이 아직 없습니다' })); return; }
     const track = el('div', { class: 'tk-track' });
     const half = () => el('div', { class: 'tk-half' }, items.map(tkItem));
     track.append(half(), half());
@@ -1323,8 +1323,7 @@
   function buildTopbar() {
     const main = document.querySelector('main.main');
     if (!main || document.getElementById('ticker')) return;
-    const bar = el('div', { id: 'ticker', class: 'ticker', role: 'status', 'aria-label': '전광판: 오늘 입고·작업' }, [
-      el('span', { class: 'tk-label', text: '전광판' }),
+    const bar = el('div', { id: 'ticker', class: 'ticker', role: 'status', 'aria-label': '오늘 입고·도장완료·작업완료' }, [
       el('div', { class: 'tk-view' }, [el('span', { class: 'tk-empty', text: '불러오는 중…' })]),
       el('span', { class: 'tk-count', text: '' }),
       el('button', { type: 'button', class: 'map-btn', text: '현장맵', onclick: openMap }),
