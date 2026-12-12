@@ -1196,6 +1196,7 @@
     await loadTabs();
     renderMenu();
     warmUp();
+    startAlerts();
   });
 
   // 다른 탭도 뒤에서 미리 받아 둠 (메뉴를 누르면 바로 보이게). 한 번에 2개씩만.
@@ -1205,5 +1206,78 @@
     let i = 0;
     const worker = async () => { while (i < list.length) { const p = list[i++]; if (!memo.has(p)) await api(p); } };
     await Promise.all([worker(), worker()]);
+  }
+
+  // ---- 입고·도장완료 알림 (사용자 요청 12/12): 위 메뉴를 가리지 않게 오른쪽 아래에서 지나가는 알림 ----
+  // 입고 = SA 통합목록에 오늘 입고일시로 새 차가 생김, 도장완료 = 도장 탭 작업상태(시트 또는 사이트 입력)가 '광택완료'로 바뀜.
+  // 이 기기에서 처음 열 때 이미 있던 것은 알리지 않고, 그 뒤에 새로 생긴 것만 1분마다 확인해서 띄움. 시트·카톡에는 아무것도 안 보냄.
+  const ALERT_KEY = 'bp.alerts.seen';
+  function alertSeen() {
+    const today = new Date().toDateString();
+    try { const v = JSON.parse(localStorage.getItem(ALERT_KEY) || 'null'); if (v && v.day === today) return v; } catch (e) { /* 새로 */ }
+    return { day: today, ipgo: null, paint: null };
+  }
+  function tableOf(d) {
+    const t = headOf(d);
+    const col = n => t.head.findIndex(h => (typeof n === 'string' ? h === n : n.test(h)));
+    return { t, col };
+  }
+  async function alertScan() {
+    const seen = alertSeen();
+    const now = new Date();
+    const fresh = [];
+    const sa = await api('/api/tab?book=sa&tab=' + encodeURIComponent('통합목록'));
+    if (sa.ok) {
+      const { t, col } = tableOf(sa);
+      const cr = col('RO번호'), cp = col('차량번호'), ci = col('입고일시'), cm = col('모델/컬러'), cs = col('담당SA');
+      const cur = [];
+      for (let r = t.H + 1; r < sa.rows.length; r++) {
+        const ro = txt(sa.rows[r][cr]).trim(), when = txt(sa.rows[r][ci]);
+        if (!ro || !window.BpMerge.isToday(when, now)) continue;
+        cur.push(ro);
+        if (seen.ipgo && !seen.ipgo.includes(ro)) fresh.push({ kind: 'ipgo', plate: txt(sa.rows[r][cp]).trim(), text: [txt(sa.rows[r][cm]).trim(), txt(sa.rows[r][cs]).trim() && '담당 ' + txt(sa.rows[r][cs]).trim(), (when.split(' ')[1] || '')].filter(Boolean).join(' · ') });
+      }
+      seen.ipgo = (seen.ipgo || []).concat(cur.filter(x => !(seen.ipgo || []).includes(x)));
+    }
+    const pt = await api('/api/tab?book=bp&tab=' + encodeURIComponent('도장'));
+    if (pt.ok) {
+      let vals = {};
+      try { const j = await fetch('/api/input?book=bp&tab=' + encodeURIComponent('도장'), { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(x => x.json()); if (j && j.ok) vals = j.values || {}; } catch (e) { /* 시트 값만 */ }
+      const { t, col } = tableOf(pt);
+      const cr = col('RO번호'), cp = col('차량번호'), cst = col(/^작업상태/), cc = col('차종');
+      const cur = [];
+      for (let r = t.H + 1; r < pt.rows.length; r++) {
+        const ro = txt(pt.rows[r][cr]).trim();
+        if (!ro) continue;
+        const site = vals[ro] && vals[ro]['작업상태 (입력)'];
+        const st = site ? site.v : txt(pt.rows[r][cst]);
+        if (!/광택\s*완료/.test(st)) continue;
+        cur.push(ro);
+        if (seen.paint && !seen.paint.includes(ro)) fresh.push({ kind: 'paint', plate: txt(pt.rows[r][cp]).trim(), text: [txt(pt.rows[r][cc]).trim(), ro].filter(Boolean).join(' · ') });
+      }
+      seen.paint = (seen.paint || []).concat(cur.filter(x => !(seen.paint || []).includes(x)));
+    }
+    if (!seen.ipgo) seen.ipgo = [];
+    if (!seen.paint) seen.paint = [];
+    try { localStorage.setItem(ALERT_KEY, JSON.stringify(seen)); } catch (e) { /* 저장 못 해도 알림은 */ }
+    // 한꺼번에 많으면 화면을 덮지 않게 3개만 띄우고 나머지는 '외 N건'
+    const list = fresh.length > 4 ? fresh.slice(0, 3).concat([{ kind: 'more', plate: '', text: '외 ' + (fresh.length - 3) + '건 (입고 ' + fresh.slice(3).filter(a => a.kind === 'ipgo').length + ' · 도장완료 ' + fresh.slice(3).filter(a => a.kind === 'paint').length + ')' }]) : fresh;
+    list.forEach((a, i) => setTimeout(() => showAlert(a), i * 1500));
+  }
+  function showAlert(a) {
+    let box = document.getElementById('alerts');
+    if (!box) { box = el('div', { id: 'alerts', role: 'status', 'aria-live': 'polite' }); document.body.append(box); }
+    const card = el('a', { class: 'alert ' + a.kind, href: a.plate ? '#car/' + encodeURIComponent(a.plate.replace(/\s+/g, '')) : '#sa/' + encodeURIComponent('통합목록') }, [
+      el('span', { class: 'al-kind', text: a.kind === 'ipgo' ? '입고' : a.kind === 'paint' ? '도장완료' : '알림' }),
+      el('span', { class: 'al-body' }, [a.plate ? el('b', { text: a.plate }) : null, el('span', { text: a.text })]),
+    ]);
+    box.append(card);
+    requestAnimationFrame(() => card.classList.add('in'));
+    setTimeout(() => { card.classList.remove('in'); card.classList.add('out'); setTimeout(() => card.remove(), 600); }, 12000);
+  }
+  function startAlerts() {
+    if (!window.BpMerge) return;
+    alertScan();
+    setInterval(alertScan, 60000);
   }
 })();
