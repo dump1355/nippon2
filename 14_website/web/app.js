@@ -784,7 +784,7 @@
         td.replaceWith(saCheckCell(d, r, checks));
         toast(c.name + (next ? ' 체크' : ' 해제') + ' 저장했습니다');
       });
-      if (on && c.name === 'F/L' && hit) b.append(flTimer(hit.at));
+      if (on && c.name === 'F/L' && hit) b.append(rowDone(d, r) ? el('span', { class: 'fl-timer done', text: '완료' }) : flTimer(hit.at));
       td.append(b);
     });
     return td;
@@ -814,7 +814,15 @@
     if (!d.saStore) return null;
     const key = rowKey(d, headOf(d), r), car = key && d.saStore.vals[key], hit = car && car['F/L (입력)'];
     if (!hit || hit.v !== 'TRUE') return null;
-    return el('span', { class: 'pill flmark' }, [document.createTextNode('F/L '), flTimer(hit.at)]);
+    return el('span', { class: 'pill flmark' }, [document.createTextNode('F/L '), rowDone(d, r) ? el('span', { class: 'fl-timer done', text: '완료' }) : flTimer(hit.at)]);
+  }
+  // 완료 = 작업완료 체크 + 가정산 + 인보이스 모두 (사용자 규칙 12/12). 완료면 F/L 타이머 멈춤
+  function rowDone(d, r) {
+    const head = headOf(d).head;
+    const cd = head.indexOf('작업완료'), ci = head.findIndex(h => /가정산/.test(h));
+    if (cd < 0 || ci < 0) return false;
+    const inv = txt(d.rows[r][ci]);
+    return txt(d.rows[r][cd]).toUpperCase() === 'TRUE' && /가정산\s*\d/.test(inv) && /인보이스\s*\d/.test(inv);
   }
   // 부품 입고 불: 미입고 있으면 빨강, 다 들어왔으면 초록 (작업현황, 사용자 요청 12/12)
   function partsLight(d, r) {
@@ -1062,7 +1070,7 @@
     setTimeout(() => t.remove(), 2600);
   }
 
-  // 계양B/P: 작업완료+인보이스 끝난 차는 '완료' 메뉴로, 그 전까지는 판금·도장·IR·Car Stock에 보이게 (bp-merge.js)
+  // 계양B/P: 작업완료+가정산+인보이스 끝난 차는 '완료' 메뉴로, 그 전까지는 판금·도장·IR·Car Stock에 보이게 (bp-merge.js)
   const CS_PATH = '/api/tab?book=bp&tab=' + encodeURIComponent('Car Stock통합');
   async function loadTab(bk, name) {
     const flTab = bk === 'sa' && /^(F\/L|XEV) 차량$/.exec(name);

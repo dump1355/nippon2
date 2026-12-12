@@ -26,7 +26,7 @@
     const c = { ro: t.col('RO번호'), plate: t.col('차량번호'), done: t.col('작업완료'), inv: t.col('가정산'), work: t.col('작업내용') };
     const body = [];
     for (let r = t.H + 1; r < cs.rows.length; r++) if (String(cs.rows[r][c.plate] || '').trim()) body.push(r);
-    const isDone = r => String(cs.rows[r][c.done]).toUpperCase() === 'TRUE' && INV.test(String(cs.rows[r][c.inv] || ''));
+    const isDone = r => String(cs.rows[r][c.done]).toUpperCase() === 'TRUE' && /가정산\s*\d/.test(String(cs.rows[r][c.inv] || '')) && INV.test(String(cs.rows[r][c.inv] || '')); // 완료 = 작업완료 + 가정산 + 인보이스 (사용자 규칙)
     return { t, c, body, isDone };
   }
   const keyOf = (ro, plate) => String(ro || '').trim() || 'P:' + norm(plate);
@@ -41,7 +41,7 @@
     d.st = d.st.filter((_, i) => keep[i]);
     d.merges = d.merges.filter(m => m[0] < d.frozen);
     markToday(d, table(d));
-    d.siteNote = '작업완료와 인보이스가 모두 끝난 ' + drop.size + '대는 \'완료\' 메뉴로 옮겨 보여 줍니다.';
+    d.siteNote = '작업완료·가정산·인보이스가 모두 끝난 ' + drop.size + '대는 \'완료\' 메뉴로 옮겨 보여 줍니다.';
     return d;
   }
 
@@ -355,7 +355,7 @@
       flow.set(rows.length, f); rows.push(d.rows[r]); st.push(d.st[r]);
     }
     return { ok: true, book: 'bp', tab: '출고·정산 대기', fetchedAt: d.fetchedAt, frozen: 1, widths: d.widths, merges: [], rows, st, styles: d.styles, flow,
-      siteNote: '세차(작업완료)는 끝났고 SA 출고·가정산·인보이스가 남은 차 ' + (rows.length - 1) + '대 (Car Stock통합 기준). 인보이스까지 끝나면 \'완료\' 메뉴로 갑니다.' };
+      siteNote: '세차(작업완료)는 끝났고 SA 출고·가정산·인보이스가 남은 차 ' + (rows.length - 1) + '대 (Car Stock통합 기준). 가정산·인보이스까지 끝나면 \'완료\' 메뉴로 갑니다.' };
   }
 
   // '완료' 메뉴: Car Stock통합에서 작업완료 + 인보이스 둘 다 끝난 차, 인보이스 최근 순
@@ -380,7 +380,7 @@
       rows: [cs.rows[x.t.H].slice()].concat(done.map(r => cs.rows[r].slice())),
       st: [headSt.map((_, i) => i)].concat(done.map(() => new Array(ncol).fill(p))),
       styles,
-      siteNote: '작업완료와 인보이스가 모두 끝난 차 ' + done.length + '대 (Car Stock통합 기준, 인보이스 최근 순).',
+      siteNote: '작업완료·가정산·인보이스가 모두 끝난 차 ' + done.length + '대 (Car Stock통합 기준, 인보이스 최근 순).',
     };
   }
 
