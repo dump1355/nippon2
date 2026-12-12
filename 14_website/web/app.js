@@ -432,6 +432,8 @@
       if (col.name === '공정' && /^(판금|IR)$/.test(tabDeptName())) [...cnt.keys()].filter(v => /하도|상도|광택|도장\s*대기/.test(v)).forEach(v => cnt.delete(v));
       // 도장 탭: 사고정비 대기·세차 대기 칩은 빼기 (사용자 요청 12/12)
       if (col.name === '공정' && tabDeptName() === '도장') [...cnt.keys()].filter(v => /사고정비\s*대기|세차\s*대기/.test(v)).forEach(v => cnt.delete(v));
+      // SA 통합목록·Car Stock통합: 하도·광택 대기 칩은 빼기 (사용자 요청 12/12)
+      if (/^(sa\/통합목록|bp\/Car Stock통합)$/.test(state.key)) [...cnt.keys()].filter(v => /하도|광택\s*대기/.test(v)).forEach(v => cnt.delete(v));
       [...cnt.entries()].forEach(([v, n]) => out.push(el('button', { class: 'fchip' + (f[col.c] === v ? ' on' : ''), type: 'button', 'aria-pressed': String(f[col.c] === v), onclick: () => pick(v) },
         [toneOf(v) ? el('i', { class: 'fdot', style: 'background:' + toneOf(v)[1], 'aria-hidden': 'true' }) : null, document.createTextNode(disp(v)), el('span', { text: String(n) })])));
     });
