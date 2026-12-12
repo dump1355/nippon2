@@ -786,7 +786,7 @@
         toast(c.name + (next ? ' 체크' : ' 해제') + ' 저장했습니다');
       });
       td.append(b);
-      if (on && c.name === 'F/L' && hit) timer = rowDone(d, r) ? el('span', { class: 'fl-timer done', text: 'F/L 완료' }) : flTimer(hit.at);
+      if (on && c.name === 'F/L' && hit) timer = rowDone(d, r) ? el('span', { class: 'fl-timer done', text: 'F/L 완료' }) : flTimer(roStart(d, r) || hit.at);
     });
     if (timer) td.append(timer); // 타이머는 버튼 옆이 아니라 아래 줄 (사용자 요청 12/12)
     return td;
@@ -816,7 +816,19 @@
     if (!d.saStore) return null;
     const key = rowKey(d, headOf(d), r), car = key && d.saStore.vals[key], hit = car && car['F/L (입력)'];
     if (!hit || hit.v !== 'TRUE') return null;
-    return el('span', { class: 'flwrap' }, [el('span', { class: 'pill flmark', text: 'F/L' }), rowDone(d, r) ? el('span', { class: 'fl-timer done', text: '완료' }) : flTimer(hit.at)]);
+    return el('span', { class: 'flwrap' }, [el('span', { class: 'pill flmark', text: 'F/L' }), rowDone(d, r) ? el('span', { class: 'fl-timer done', text: '완료' }) : flTimer(roStart(d, r) || hit.at)]);
+  }
+  // F/L 72시간은 RO 발행일시(= DMS 차량접수일시, 시트 '입고일시') 기준 (사용자 요청 12/12)
+  function roStart(d, r) {
+    const head = headOf(d).head;
+    const c = head.findIndex(h => /^입고.*일시/.test(h));
+    if (c < 0) return '';
+    const m = /(?:(\d{4})-)?(\d{1,2})[-./](\d{1,2})\s+(\d{1,2}):(\d{2})/.exec(txt(d.rows[r][c]));
+    if (!m) return '';
+    const now = new Date();
+    let t = new Date(+(m[1] || now.getFullYear()), +m[2] - 1, +m[3], +m[4], +m[5]);
+    if (!m[1] && t - now > 86400e3) t = new Date(t.getFullYear() - 1, t.getMonth(), t.getDate(), t.getHours(), t.getMinutes()); // 해 넘어간 날짜
+    return isNaN(t) ? '' : t.toISOString();
   }
   // 완료 = 작업완료 체크 + 가정산 + 인보이스 모두 (사용자 규칙 12/12). 완료면 F/L 타이머 멈춤
   function rowDone(d, r) {
