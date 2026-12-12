@@ -1254,17 +1254,49 @@
       }
     }
     const seen = tkSeen(), now = Date.now();
+    // 작업: DMS작업현황의 RO별 판금·도장·IR 상태. 지금 작업중인 차 + 오늘 이 기기에서 바뀐 것(시작·완료)을 기록
+    const dm = await api('/api/tab?book=bp&tab=' + encodeURIComponent('DMS작업현황'));
+    if (dm.ok) {
+      const rows = dm.rows.map(r => r.map(c => nrm(c)));
+      const H = rows.findIndex(r => r.includes('RO번호') && r.includes('판금'));
+      if (H >= 0) {
+        const h = rows[H], c = n => h.indexOf(n);
+        const cR = c('RO번호'), cP = c('차량번호'), cD = c('부서'), cW = c('작업자'), cC = c('작업중차량');
+        const who = {}; // 차량번호|부서 → 작업자들
+        if (cD >= 0 && cW >= 0 && cC >= 0) rows.slice(H + 1).forEach(r => String(r[cC] || '').split(/[,\s]+/).filter(Boolean).forEach(pl => { const k = pl + '|' + r[cD]; (who[k] = who[k] || []).push(String(r[cW]).replace(/[A-Z]$/, '')); }));
+        const hm = new Date().toTimeString().slice(0, 5);
+        seen.st = seen.st || {}; seen.ev = seen.ev || [];
+        rows.slice(H + 1).forEach(r => {
+          const ro = String(r[cR] || '').trim(), pl = String(r[cP] || '').trim();
+          if (!/^RO/i.test(ro)) return;
+          ['판금', '도장', 'IR'].forEach(dep => {
+            const ci = c(dep); if (ci < 0) return;
+            const st = String(r[ci] || '').trim(), k = ro + '|' + dep, prev = seen.st[k];
+            const w = (who[pl + '|' + dep] || []).join(', ');
+            if (st === '작업중') items.push({ id: 'w:' + k, kind: 'work', plate: pl, time: '', text: [dep + ' 작업중', w].filter(Boolean).join(' · ') });
+            if (seen.init && prev !== undefined && prev !== st && /작업중|작업완료/.test(st)) {
+              seen.ev.push({ id: 'e:' + k + ':' + st, kind: st === '작업완료' ? 'done' : 'start', plate: pl, time: hm, text: dep + (st === '작업완료' ? ' 완료' : ' 시작') });
+            }
+            seen.st[k] = st;
+          });
+        });
+        // 시작 이벤트는 '작업중' 항목과 겹치니 완료만 남김
+        seen.ev.filter(e => e.kind === 'done').forEach(e => items.push(Object.assign({}, e)));
+      }
+    }
     items.forEach(it => { if (!(it.id in seen.at)) seen.at[it.id] = seen.init ? now : 0; it.isNew = seen.at[it.id] && now - seen.at[it.id] < NEW_MS; });
     seen.init = true;
     try { localStorage.setItem(TK_KEY, JSON.stringify(seen)); } catch (e) { /* 저장 못 해도 표시는 */ }
     // 새 소식 먼저, 그다음 입고(시간순) → 도장완료
-    items.sort((x, y) => (y.isNew ? 1 : 0) - (x.isNew ? 1 : 0) || (x.kind === y.kind ? String(x.time).localeCompare(String(y.time)) : x.kind === 'ipgo' ? -1 : 1));
+    items.sort((x, y) => (y.isNew ? 1 : 0) - (x.isNew ? 1 : 0) || TK_ORDER[x.kind] - TK_ORDER[y.kind] || String(x.time).localeCompare(String(y.time)));
     renderTicker(items);
   }
+  const TK_LABEL = { ipgo: '입고', done: '작업완료', paint: '도장완료', work: '작업중' };
+  const TK_ORDER = { ipgo: 0, done: 1, paint: 2, work: 3 };
   function tkItem(it) {
     return el('a', { class: 'tk-item ' + it.kind + (it.isNew ? ' new' : ''), href: it.plate ? '#car/' + encodeURIComponent(it.plate.replace(/\s+/g, '')) : '#' }, [
       it.isNew ? el('span', { class: 'tk-new', text: 'NEW' }) : null,
-      el('span', { class: 'tk-kind', text: it.kind === 'ipgo' ? '입고' : '도장완료' }),
+      el('span', { class: 'tk-kind', text: TK_LABEL[it.kind] || '알림' }),
       el('b', { text: it.plate || '-' }),
       it.text ? el('span', { text: it.text }) : null,
       it.time ? el('span', { class: 'tk-time', text: it.time }) : null,
@@ -1274,13 +1306,13 @@
   function renderTicker(items) {
     const view = document.querySelector('#ticker .tk-view');
     if (!view) return;
-    const nI = items.filter(i => i.kind === 'ipgo').length, nP = items.length - nI;
-    document.querySelector('#ticker .tk-count').textContent = '오늘 입고 ' + nI + ' · 도장완료 ' + nP;
+    const n = k => items.filter(i => i.kind === k).length;
+    document.querySelector('#ticker .tk-count').textContent = '오늘 입고 ' + n('ipgo') + ' · 작업중 ' + n('work') + ' · 완료 ' + (n('done') + n('paint'));
     const sig = JSON.stringify(items.map(i => [i.id, i.isNew, i.text, i.time]));
     if (sig === tkSig) return;
     tkSig = sig;
     view.textContent = '';
-    if (!items.length) { view.append(el('span', { class: 'tk-empty', text: '오늘 입고·도장완료 소식이 아직 없습니다' })); return; }
+    if (!items.length) { view.append(el('span', { class: 'tk-empty', text: '오늘 입고·작업 소식이 아직 없습니다' })); return; }
     const track = el('div', { class: 'tk-track' });
     const half = () => el('div', { class: 'tk-half' }, items.map(tkItem));
     track.append(half(), half());
@@ -1292,7 +1324,7 @@
   function buildTopbar() {
     const main = document.querySelector('main.main');
     if (!main || document.getElementById('ticker')) return;
-    const bar = el('div', { id: 'ticker', class: 'ticker', role: 'status', 'aria-label': '전광판: 오늘 입고·도장완료' }, [
+    const bar = el('div', { id: 'ticker', class: 'ticker', role: 'status', 'aria-label': '전광판: 오늘 입고·작업' }, [
       el('span', { class: 'tk-label', text: '전광판' }),
       el('div', { class: 'tk-view' }, [el('span', { class: 'tk-empty', text: '불러오는 중…' })]),
       el('span', { class: 'tk-count', text: '' }),
