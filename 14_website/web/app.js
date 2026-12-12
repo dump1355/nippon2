@@ -1254,7 +1254,7 @@
       }
     }
     const seen = tkSeen(), now = Date.now();
-    // 작업: DMS작업현황의 RO별 판금·도장·IR 상태. 지금 작업중인 차 + 오늘 이 기기에서 바뀐 것(시작·완료)을 기록
+    // 작업완료: DMS작업현황의 RO별 판금·도장·IR 상태가 오늘 이 기기에서 작업완료로 바뀐 것 (작업중 표시는 뺌, 사용자 요청)
     const dm = await api('/api/tab?book=bp&tab=' + encodeURIComponent('DMS작업현황'));
     if (dm.ok) {
       const rows = dm.rows.map(r => r.map(c => nrm(c)));
@@ -1273,9 +1273,8 @@
             const ci = c(dep); if (ci < 0) return;
             const st = String(r[ci] || '').trim(), k = ro + '|' + dep, prev = seen.st[k];
             const w = (who[pl + '|' + dep] || []).join(', ');
-            if (st === '작업중') items.push({ id: 'w:' + k, kind: 'work', plate: pl, time: '', text: [dep + ' 작업중', w].filter(Boolean).join(' · ') });
             if (seen.init && prev !== undefined && prev !== st && /작업중|작업완료/.test(st)) {
-              seen.ev.push({ id: 'e:' + k + ':' + st, kind: st === '작업완료' ? 'done' : 'start', plate: pl, time: hm, text: dep + (st === '작업완료' ? ' 완료' : ' 시작') });
+              seen.ev.push({ id: 'e:' + k + ':' + st, kind: st === '작업완료' ? 'done' : 'start', plate: pl, time: hm, text: [dep + (st === '작업완료' ? ' 완료' : ' 시작'), w].filter(Boolean).join(' · ') });
             }
             seen.st[k] = st;
           });
@@ -1307,7 +1306,7 @@
     const view = document.querySelector('#ticker .tk-view');
     if (!view) return;
     const n = k => items.filter(i => i.kind === k).length;
-    document.querySelector('#ticker .tk-count').textContent = '오늘 입고 ' + n('ipgo') + ' · 작업중 ' + n('work') + ' · 완료 ' + (n('done') + n('paint'));
+    document.querySelector('#ticker .tk-count').textContent = '오늘 입고 ' + n('ipgo') + ' · 도장완료 ' + n('paint') + ' · 작업완료 ' + n('done');
     const sig = JSON.stringify(items.map(i => [i.id, i.isNew, i.text, i.time]));
     if (sig === tkSig) return;
     tkSig = sig;
