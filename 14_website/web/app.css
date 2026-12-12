@@ -357,8 +357,7 @@ td.sachk{white-space:nowrap}
 .flwrap{display:inline}
 .flwrap .fl-timer{margin-top:2px}
 /* 전광판: 위쪽 한 줄, 글자가 오른쪽에서 왼쪽으로 계속 흐름 (12/12) */
-.ticker{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 6px 0 0;border-radius:12px;background:#0B1F3A;color:#fff;overflow:hidden;box-shadow:0 2px 8px rgba(16,24,40,.12)}
-.tk-label{flex:none;align-self:stretch;display:flex;align-items:center;padding:0 14px;background:#1C69D4;font-weight:800;font-size:14px;letter-spacing:.02em}
+.ticker{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 6px 0 12px;border-radius:12px;background:#0B1F3A;color:#fff;overflow:hidden;box-shadow:0 2px 8px rgba(16,24,40,.12)}
 .tk-view{flex:1;min-width:0;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}
 .tk-track{display:inline-flex;width:max-content;animation:tk-run 40s linear infinite}
 .ticker:hover .tk-track{animation-play-state:paused}
