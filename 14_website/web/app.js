@@ -465,8 +465,11 @@
     rows.forEach(r => {
       const tds = shown.map(col => listCell(d, r, col, col === g.lead));
       if (checks.length) {
-        const on = checks.filter(c => txt(d.rows[r][c.c]) === 'TRUE');
-        tds.push(el('td', { 'data-label': '표시', class: on.length ? null : 'blank' }, on.map(c => el('span', { class: 'tag ' + tagTone(c.name), text: c.name }))));
+        if (d.saStore) tds.push(saCheckCell(d, r, checks));
+        else {
+          const on = checks.filter(c => txt(d.rows[r][c.c]) === 'TRUE');
+          tds.push(el('td', { 'data-label': '표시', class: on.length ? null : 'blank' }, on.map(c => el('span', { class: 'tag ' + tagTone(c.name), text: c.name }))));
+        }
       }
       // 작업내용은 접지 않고 늘 보이게, 판금·도장·IR 색으로 (사용자 요청 12/11)
       const workCol = longs.find(c => /^작업내용$/.test(c.name));
@@ -602,6 +605,7 @@
     if (PLATE.test(raw)) {
       td.append(el('a', { class: 'plate', href: '#car/' + encodeURIComponent(raw.replace(/\s+/g, '')), text: raw }));
       if (d.today && d.today.has(r)) td.append(el('span', { class: 'pill today', style: 'background:#E0EEFF;color:#0B4F9C', text: '금일입고' }));
+      if (/^bp\//.test(state.key)) { const pl = partsLight(d, r); if (pl) td.append(pl); }
       return td;
     }
     const tone = raw.length <= 16 && !raw.includes('\n') ? toneOf(disp(raw)) : null;
@@ -747,6 +751,56 @@
     return box;
   }
   const fmtAt = iso => { const t = new Date(iso); return isNaN(t) ? '' : (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); };
+  // SA 통합: F/L·XEV·Recall 은 SA가 사이트에서 직접 체크 (사용자 요청 12/12). 사이트에만 저장, 누가·언제 같이 남음
+  const SA_CHECK = /^(F\/L|XEV|Recall)$/;
+  function saCheckVal(d, r, c) {
+    const car = d.saStore.vals[rowKey(d, headOf(d), r)];
+    const hit = car && car[c.name + ' (입력)'];
+    return hit ? hit.v === 'TRUE' : txt(d.rows[r][c.c]) === 'TRUE';
+  }
+  function saCheckCell(d, r, checks) {
+    const td = el('td', { 'data-label': '표시', class: 'sachk' });
+    const key = rowKey(d, headOf(d), r);
+    checks.forEach(c => {
+      if (!SA_CHECK.test(c.name) || !key) { if (txt(d.rows[r][c.c]) === 'TRUE') td.append(el('span', { class: 'tag ' + tagTone(c.name), text: c.name })); return; }
+      const on = saCheckVal(d, r, c);
+      const car = d.saStore.vals[key], hit = car && car[c.name + ' (입력)'];
+      const b = el('button', { type: 'button', class: 'tag chk-tag ' + tagTone(c.name) + (on ? ' on' : ''), 'aria-pressed': String(on), text: (on ? '✔ ' : '') + c.name,
+        title: c.name + (on ? ' 체크됨' : ' 안 됨') + (hit ? ' · ' + fmtAt(hit.at) + ' 사이트에서 바꿈' : ' · 시트 값') + ' (누르면 바뀜)' });
+      b.addEventListener('click', async e => {
+        e.stopPropagation();
+        const next = !saCheckVal(d, r, c);
+        b.disabled = true;
+        let res;
+        try {
+          const rq = await fetch('/api/input', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ book: 'sa', tab: '통합목록', key, col: c.name + ' (입력)', value: next ? 'TRUE' : 'FALSE' }) });
+          res = await rq.json().catch(() => null);
+        } catch (err) { res = null; }
+        b.disabled = false;
+        if (!res || !res.ok) { toast('저장 못 했습니다: ' + why((res && res.error) || 'offline')); return; }
+        d.saStore.vals = res.values || {};
+        td.replaceWith(saCheckCell(d, r, checks));
+        toast(c.name + (next ? ' 체크' : ' 해제') + ' 저장했습니다');
+      });
+      td.append(b);
+    });
+    return td;
+  }
+  // 부품 입고 불: 미입고 있으면 빨강, 다 들어왔으면 초록 (작업현황, 사용자 요청 12/12)
+  function partsLight(d, r) {
+    const head = headOf(d).head;
+    const ci = head.indexOf('부품입고'), cm = head.indexOf('부품미입고');
+    if (ci < 0 && cm < 0) return null;
+    const got = ci >= 0 ? txt(d.rows[r][ci]).trim() : '', miss = cm >= 0 ? txt(d.rows[r][cm]).trim() : '';
+    if (miss) {
+      const n = [...miss.matchAll(/(주문전|요청)\s*(\d+)/g)].reduce((a, m) => a + +m[2], 0);
+      return el('span', { class: 'plight miss', title: '부품 미입고: ' + miss + (got ? '\n입고: ' + got : ''), text: '미입고' + (n ? ' ' + n : '') });
+    }
+    const m = /(\d+)\s*\/\s*(\d+)/.exec(got);
+    if (/전체\s*입고/.test(got) || (m && m[1] === m[2])) return el('span', { class: 'plight ok', title: '부품: ' + got, text: '부품 입고' });
+    return null;
+  }
   // 계양 직원 명단 (사용자 제공 12/11): 판금 = Body, IR = Body(IR), 도장 = Paint
   const STAFF = {
     판금: ['이준재', '김주성', '유종우', '한강희', '신광섭', '김민수', '임형진', '최진일', '임헌규', '신수민', '김현빈', '함형준', '오성환'],
@@ -912,7 +966,7 @@
       const st = dept && storeOf(d, dept);
       if (st && key && part.trim()) itemSpans(f, part, dept, st, key);
       else f.append(deptText(part, dept ? DEPT[dept] : ''));
-      if (dept) { f.append(extraTag(dept, ex[dept])); delete ex[dept]; }
+      if (dept && ex[dept]) { f.append(extraTag(dept, ex[dept])); delete ex[dept]; }
     });
     Object.keys(ex).forEach(dp => { const sp = el('span', { class: 'dept', text: ' [' + dp + ']' }); sp.style.color = DEPT[dp]; f.append(sp, extraTag(dp, ex[dp])); });
     return f;
@@ -982,7 +1036,13 @@
   async function loadTab(bk, name) {
     const d = await loadBase(bk, name);
     if (!d.ok) return d;
-    const out = await withInputs(bk, name, d);
+    let out = await withInputs(bk, name, d);
+    if (bk === 'sa') {
+      try {
+        const j = await fetch('/api/input?book=sa&tab=' + encodeURIComponent('통합목록'), { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(x => x.json());
+        if (j && j.ok) out = Object.assign({}, out, { saStore: { where: { book: 'sa', tab: '통합목록' }, vals: j.values || {} } });
+      } catch (e) { /* 보기만 */ }
+    }
     // SA 통합·Car Stock 등: 작업내용 항목 표시는 판금·도장·IR 탭 저장처를 같이 씀 (사용자 요청 12/11)
     if (headOf(out).head.some(h => /^작업내용/.test(h))) {
       const ds = {};

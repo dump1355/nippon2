@@ -334,3 +334,15 @@ td.inp:hover,span.inp:hover{background:#F2F8FE}
 .xtra{margin-left:8px;padding:0 6px;border-radius:6px;font-size:.92em;font-weight:600;color:var(--dc,inherit);background:#F3F5F8;border:1px dashed #C9D2DC}
 .xtra.other{margin-left:10px}
 .tbl td.ro-red{color:#D92D20;font-weight:700}
+/* SA 통합 F/L·XEV·Recall 체크 (12/12): 꺼진 것은 흐리게, 눌러서 켜기 */
+.chk-tag{border:1px dashed #C9D2DC;cursor:pointer;font:inherit;font-size:11.5px;font-weight:700}
+.chk-tag:not(.on){background:#fff;color:#98A2B3}
+.chk-tag.on{border-style:solid;border-color:transparent}
+.chk-tag:hover{filter:brightness(.96)}
+.chk-tag:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+td.sachk{white-space:nowrap}
+/* 부품 입고 불 (12/12) */
+.plight{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:0 7px 0 5px;border-radius:9px;font-size:11.5px;font-weight:700;vertical-align:1px;white-space:nowrap}
+.plight::before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 2px rgba(255,255,255,.7),0 0 6px currentColor}
+.plight.miss{background:#FDECEC;color:#D92D20}
+.plight.ok{background:#EAF6EE;color:#17803D}
