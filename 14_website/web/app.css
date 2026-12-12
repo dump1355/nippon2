@@ -346,3 +346,8 @@ td.sachk{white-space:nowrap}
 .plight::before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 2px rgba(255,255,255,.7),0 0 6px currentColor}
 .plight.miss{background:#FDECEC;color:#D92D20}
 .plight.ok{background:#EAF6EE;color:#17803D}
+.fl-timer{margin-left:4px;font-weight:600;font-variant-numeric:tabular-nums}
+.pill.flmark{margin-left:6px;background:#FDECEC;color:#B42318;font-weight:700}
+.fl-timer.warn{color:#B54708}
+.fl-timer.red{color:#D92D20;font-weight:800}
+.fl-timer.over{color:#fff;background:#B42318;border-radius:6px;padding:0 5px}
