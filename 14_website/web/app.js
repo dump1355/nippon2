@@ -596,7 +596,8 @@
     const cls = [lead ? 'lead' : '', col.num ? 'num' : '', !col.wrap && !col.num ? 'nowrap' : '', raw.includes('\n') ? 'multi' : '', raw ? '' : 'blank'].filter(Boolean).join(' ');
     const td = el('td', { 'data-label': col.name, class: cls || null });
     if (col.input) return inputCell(td, d, r, col, raw);
-    if (col.name === '공정' && d.flow && d.flow.has(r)) return flowCell(td, d.flow.get(r));
+    if (col.name === '공정' && d.flow && d.flow.has(r)) return flowCell(td, d.flow.get(r), d, r);
+    if (col.name === '공정' && !raw) { const bt = bodyTag(d, r); if (bt) td.append(bt); return td; }
     if (!raw) return td;
     // 도장: 'DMS (입력)'에 이름이 들어가면 RO번호 빨간색 (사용자 요청 12/11)
     if (col.name === 'RO번호' && tabDeptName() === '도장') {
@@ -683,10 +684,12 @@
 
   // 공정 흐름: 지금 단계 글자 + 6칸 점(끝남·지금·남음·해당 없음)
   const FLOW_TONE = { 0: ['#DCEBFF', '#0F5AB0'], 1: ['#FFEBD6', '#B54708'], 2: ['#DCEBFF', '#0F5AB0'], 3: ['#EFE7FB', '#5B2A9E'], 4: ['#DDF4F1', '#0F766E'], 5: ['#FBE7F3', '#A3195B'], 6: ['#E3F5E9', '#17663A'] };
-  function flowCell(box, f) {
+  function flowCell(box, f, d, r) {
     const tone = /대기$/.test(f.label) ? ['#EEF2F6', '#4A5563'] : FLOW_TONE[f.idx] || FLOW_TONE[0];
     box.classList.add('flowcell');
     box.append(el('span', { class: 'pill', style: 'background:' + tone[0] + ';color:' + tone[1], text: f.label }));
+    const bt = d && bodyTag(d, r);
+    if (bt) box.append(bt);
     box.append(el('span', { class: 'flow', 'aria-label': f.steps.map(s => s.name + ' ' + ({ done: '끝남', now: '지금', wait: '남음', skip: '없음' })[s.st]).join(', ') },
       f.steps.flatMap((s, i) => {
         const dot = el('i', { class: 'fs ' + s.st, title: s.name + ' · ' + ({ done: '끝남', now: '지금', wait: '남음', skip: '해당 없음' })[s.st] });
@@ -697,6 +700,19 @@
     return box;
   }
 
+  // 판금 항목 단계 요약 (탈착 n · 조립 n · 완료 n) → 판금·도장 탭 공정 칸 옆에 작게 (사용자 요청 12/12)
+  function bodyTag(d, r) {
+    const dn = tabDeptName();
+    if (dn !== '판금' && dn !== '도장') return null;
+    const st = storeOf(d, '판금');
+    const key = st && rowKey(d, headOf(d), r);
+    if (!key) return null;
+    const n = [0, 0, 0, 0];
+    Object.values(workMarks(st, key)).forEach(v => { if (v >= 1 && v <= 3) n[v]++; });
+    if (!n[1] && !n[2] && !n[3]) return null;
+    const text = (dn === '도장' ? '판금 ' : '') + [1, 2, 3].filter(i => n[i]).map(i => BODY_LABEL[i] + ' ' + n[i]).join(' · ');
+    return el('span', { class: 'btag' + (n[1] || n[2] ? '' : ' done'), text });
+  }
   // ---- '(입력)' 칸: 사이트에서 수기 입력, 사이트에만 저장 (사용자 결정 12/11, 시트에는 안 들어감) ----
   const isInputName = n => /\(입력\)/.test(String(n || '').replace(/\s+/g, ''));
   const nrm = s => String(s == null ? '' : s).replace(/\s+/g, '');
