@@ -1380,7 +1380,6 @@
     const main = document.querySelector('main.main');
     if (!main || document.getElementById('ticker')) return;
     const bar = el('div', { id: 'ticker', class: 'ticker', role: 'status', 'aria-label': '전광판: 오늘 입고·작업' }, [
-      el('span', { class: 'tk-label', text: '전광판' }),
       el('div', { class: 'tk-view' }, [el('span', { class: 'tk-empty', text: '불러오는 중…' })]),
       el('span', { class: 'tk-count', text: '' }),
       el('button', { type: 'button', class: 'map-btn', text: '현장맵', onclick: openMap }),
