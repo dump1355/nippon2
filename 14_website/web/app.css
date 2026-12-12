@@ -352,3 +352,7 @@ td.sachk{white-space:nowrap}
 .fl-timer.red{color:#D92D20;font-weight:800}
 .fl-timer.over{color:#fff;background:#B42318;border-radius:6px;padding:0 5px}
 .fl-timer.done{color:#17663A}
+/* F/L 타이머는 아래 줄로 (12/12) */
+.fl-timer{display:block;width:max-content;margin:3px 0 0;font-size:11.5px;font-weight:700;color:#344054}
+.flwrap{display:inline}
+.flwrap .fl-timer{margin-top:2px}

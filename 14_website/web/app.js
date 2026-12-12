@@ -762,6 +762,7 @@
   function saCheckCell(d, r, checks) {
     const td = el('td', { 'data-label': '표시', class: 'sachk' });
     const key = rowKey(d, headOf(d), r);
+    let timer = null;
     checks.forEach(c => {
       if (!SA_CHECK.test(c.name) || !key) { if (txt(d.rows[r][c.c]) === 'TRUE') td.append(el('span', { class: 'tag ' + tagTone(c.name), text: c.name })); return; }
       const on = saCheckVal(d, r, c);
@@ -784,9 +785,10 @@
         td.replaceWith(saCheckCell(d, r, checks));
         toast(c.name + (next ? ' 체크' : ' 해제') + ' 저장했습니다');
       });
-      if (on && c.name === 'F/L' && hit) b.append(rowDone(d, r) ? el('span', { class: 'fl-timer done', text: '완료' }) : flTimer(hit.at));
       td.append(b);
+      if (on && c.name === 'F/L' && hit) timer = rowDone(d, r) ? el('span', { class: 'fl-timer done', text: 'F/L 완료' }) : flTimer(hit.at);
     });
+    if (timer) td.append(timer); // 타이머는 버튼 옆이 아니라 아래 줄 (사용자 요청 12/12)
     return td;
   }
   function siteCheckTab(d, name) {
@@ -814,7 +816,7 @@
     if (!d.saStore) return null;
     const key = rowKey(d, headOf(d), r), car = key && d.saStore.vals[key], hit = car && car['F/L (입력)'];
     if (!hit || hit.v !== 'TRUE') return null;
-    return el('span', { class: 'pill flmark' }, [document.createTextNode('F/L '), rowDone(d, r) ? el('span', { class: 'fl-timer done', text: '완료' }) : flTimer(hit.at)]);
+    return el('span', { class: 'flwrap' }, [el('span', { class: 'pill flmark', text: 'F/L' }), rowDone(d, r) ? el('span', { class: 'fl-timer done', text: '완료' }) : flTimer(hit.at)]);
   }
   // 완료 = 작업완료 체크 + 가정산 + 인보이스 모두 (사용자 규칙 12/12). 완료면 F/L 타이머 멈춤
   function rowDone(d, r) {
